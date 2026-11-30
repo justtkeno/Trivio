@@ -55,7 +55,7 @@ The **gear** button is on every screen: by your name on the home screen and prof
 
 For a quick free-for-all with no reader. In the lobby, the host taps **Party mode** (or picks **Party** under Format in Settings):
 
-- **Topic vote**: players pick the topic from three choices (only categories and topics the room's settings allow), and the winner plays for several tossups in a row: 5, or about a quarter of a set game length, up to 10 (a 30-tossup game gets 8). The card shows 🗳 2/5 while it runs, and the next vote opens after its last tossup. Play starts when everyone has voted, after 10 seconds, or when anyone taps **Start now** (or presses **N**). Keys **1**–**3** vote. Ties are broken at random.
+- **Topic vote**: players pick the topic from three choices (only categories and topics the room's settings allow), and the first vote opens as soon as the game starts, before any question is read, and the winner plays for several tossups in a row: 5, or about a quarter of a set game length, up to 10 (a 30-tossup game gets 8). The card shows 🗳 2/5 while it runs, and the next vote opens after its last tossup. Play starts when everyone has voted, after 10 seconds, or when anyone taps **Start now** (or presses **N**). Keys **1**–**3** vote. Ties are broken at random.
 
 It's also a separate setting under **Without a reader**, usable in teams too. It switches off while someone holds the reader seat, and never applies to the daily challenge.
 

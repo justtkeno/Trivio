@@ -16,8 +16,11 @@ function provider(): QuestionProvider {
 async function setup(settings: Record<string, unknown>, players = ['Ann', 'Bob']) {
   const room = new Room('LEN1', io, { qbreader: provider() });
   const ids = players.map((n) => room.join(n).playerId);
-  room.updateSettings(ids[0], { wpm: 600, ...settings });
+  const { topicVote, ...rest } = settings;
+  room.updateSettings(ids[0], { wpm: 600, ...rest });
   room.start(ids[0]);
+  // Party votes switched on after the start: the first tossup plays from the room's filters, and votes come between tossups.
+  if (topicVote !== undefined) room.updateSettings(ids[0], { topicVote: topicVote as boolean });
   await flush();
   return { room, ids };
 }
