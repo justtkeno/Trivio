@@ -1051,6 +1051,13 @@ export class Room {
     this.s.recorded = false;
     this.s.unranked = this.s.players.some((p) => p.peek);
     this.system('Game started. Good luck!');
+    // Party mode: vote on the first topic before any question is read. The first tossup loads when the vote closes.
+    this.s.tossup = null;
+    this.openVote();
+    if (this.s.vote) {
+      this.s.phase = 'tossupEnd';
+      return this.broadcast();
+    }
     void this.loadTossup();
   }
 

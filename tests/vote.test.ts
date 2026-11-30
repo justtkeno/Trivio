@@ -26,8 +26,11 @@ async function setup(opts: { players?: string[]; empty?: string[]; filters?: Par
   const { provider, asked } = recordingProvider(opts.empty);
   const room = new Room('VOTE', io, { qbreader: provider });
   const ids = (opts.players ?? ['Ann', 'Bob']).map((n) => room.join(n).playerId);
-  room.updateSettings(ids[0], { wpm: 600, topicVote: true, ...(opts.filters ? { filters: { categories: [], subcategories: [], difficulties: [], ...opts.filters } } : {}) });
+  room.updateSettings(ids[0], { wpm: 600, ...(opts.filters ? { filters: { categories: [], subcategories: [], difficulties: [], ...opts.filters } } : {}) });
   room.start(ids[0]);
+  // Switched on once the first tossup is under way, so these tests start from a vote between tossups
+  // (the vote on the first topic, before any tossup, is tested on its own below).
+  room.updateSettings(ids[0], { topicVote: true });
   await flush();
   return { room, ids, asked };
 }
@@ -174,6 +177,93 @@ describe('topic vote', () => {
     room.makeDaily({ day: '2026-11-21', number: 1, playerKey: 'k' }, tossups);
     expect(() => room.updateSettings(playerId, { topicVote: true })).toThrow();
     expect(room.s.settings.topicVote).toBe(false);
+    room.dispose();
+  });
+});
+
+describe('vote on the first topic', () => {
+  async function startVoting(players = ['Ann', 'Bob'], settings: Record<string, unknown> = {}) {
+    const { provider, asked } = recordingProvider();
+    const room = new Room('VOTE', io, { qbreader: provider });
+    const ids = players.map((n) => room.join(n).playerId);
+    room.updateSettings(ids[0], { wpm: 600, topicVote: true, ...settings });
+    room.start(ids[0]);
+    await flush();
+    return { room, ids, asked };
+  }
+
+  it('opens before any question is read, and the first tossup is in the winning topic', async () => {
+    const { room, ids, asked } = await startVoting();
+    expect(room.s.phase).toBe('tossupEnd');
+    expect(room.s.tossup).toBeNull();
+    expect(room.s.tossupNum).toBe(0);
+    expect(asked).toHaveLength(0); // no question fetched yet
+    const v = room.snapshot(ids[0]).vote!;
+    expect(v.options).toHaveLength(3);
+    expect(v.runLength).toBe(5);
+    const pick = v.options[1];
+    for (const id of ids) room.castVote(id, pick);
+    await flush();
+    expect(room.s.phase).toBe('reading');
+    expect(room.s.tossup!.num).toBe(1);
+    expect(room.s.tossup!.q.category).toBe(pick);
+    expect(room.snapshot(ids[0]).voteRun).toEqual({ name: pick, num: 1, total: 5 });
+    room.dispose();
+  });
+
+  it('starts when time runs out or someone presses Start now', async () => {
+    const { room } = await startVoting();
+    await vi.advanceTimersByTimeAsync(TIMING.voteMs + 50);
+    expect(room.s.vote).toBeNull();
+    expect(room.s.tossup!.num).toBe(1);
+    room.dispose();
+    const second = await startVoting();
+    second.room.next(second.ids[1]);
+    await flush();
+    expect(second.room.s.tossup!.num).toBe(1);
+    second.room.dispose();
+  });
+
+  it('opens again when a finished game is played again', async () => {
+    const { room, ids } = await startVoting(['Ann'], { gameLength: 1 });
+    room.next(ids[0]);
+    await flush();
+    await finishTossup(room, ids[0]);
+    room.next(ids[0]);
+    await flush();
+    expect(room.s.phase).toBe('gameOver');
+    room.start(ids[0]);
+    await flush();
+    expect(room.s.vote).toBeTruthy();
+    expect(room.s.tossup).toBeNull();
+    expect(room.s.tossupNum).toBe(0);
+    room.dispose();
+  });
+
+  it('is skipped with a reader, or with only one topic to pick from', async () => {
+    const room = new Room('VOTE', io, { qbreader: recordingProvider().provider });
+    const ids = ['Ann', 'Bob', 'Cy'].map((n) => room.join(n).playerId);
+    room.updateSettings(ids[0], { topicVote: true });
+    room.setReader(ids[2], ids[2]);
+    room.start(ids[2]);
+    await flush();
+    expect(room.s.vote).toBeFalsy();
+    expect(room.s.tossup).toBeTruthy();
+    room.dispose();
+    const one = await startVoting(['Ann'], { filters: { categories: ['History'], subcategories: [], difficulties: [] } });
+    expect(one.room.s.vote).toBeFalsy();
+    expect(one.room.s.tossup!.q.category).toBe('History');
+    one.room.dispose();
+  });
+
+  it('switching the vote off before the first tossup leaves the room waiting for Next', async () => {
+    const { room, ids } = await startVoting();
+    room.updateSettings(ids[0], { topicVote: false });
+    expect(room.s.vote).toBeNull();
+    expect(room.s.phase).toBe('tossupEnd');
+    room.next(ids[0]);
+    await flush();
+    expect(room.s.tossup!.num).toBe(1);
     room.dispose();
   });
 });

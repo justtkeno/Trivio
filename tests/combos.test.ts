@@ -83,6 +83,8 @@ async function play(c: Combo): Promise<string[]> {
   let lastChange = 0;
   let lastKey = '';
   while (s.phase !== 'gameOver' && steps < 900) {
+    // Same, after a party-mode vote on the first topic.
+    if (s.phase === 'lobby' && s.message && !s.tossupNum) { room.dispose(); return ['SKIP: ' + s.message]; }
     steps++;
     botsFor(room).tick();
     const t = s.tossup;
