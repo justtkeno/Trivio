@@ -2,7 +2,7 @@ import { TOPIC_BY_NAME } from '../../shared/topics';
 import { CategoryChip } from './CategoryChip';
 import { useEffect, useRef, useState } from 'react';
 import type { BuzzMarker, PublicState, Verdict } from '../../shared/types';
-import { DIFFICULTIES, VOTE_SECONDS, buzzWindowSeconds } from '../../shared/types';
+import { DIFFICULTIES, VOTE_SECONDS, buzzWindowSeconds, stepKey } from '../../shared/types';
 import { socket } from '../socket';
 import { play } from '../sounds';
 import { act, colorFor, isTouch, resultLabel, roles, useNow, vibrate } from './util';
@@ -10,9 +10,12 @@ import { ReportQuestion } from './Report';
 import { Icon } from './Icon';
 import { Info } from './Info';
 import { keyLabel, useKeyBindings } from '../keys';
+import { usePing } from '../ping';
 
 /** How long after a tossup starts reading that taps on BUZZ are ignored (see `tapBuzz`). */
 const TAP_GUARD_MS = 700;
+/** The step a Next / Skip press is for: if the game has already moved on when it arrives, the server ignores it. */
+const stepOf = (s: PublicState) => stepKey(s.phase, s.tossup?.num ?? 0, s.bonus?.num ?? 0, !!s.bonus?.done, !!s.vote);
 
 export function Stage({ s }: { s: PublicState }) {
   const keys = useKeyBindings();
@@ -20,7 +23,9 @@ export function Stage({ s }: { s: PublicState }) {
   const t = s.tossup;
   const inBonus = s.phase === 'bonus' && s.bonus;
   const myTeamLocked = !!r.myTeam && !!t?.lockedTeamIds.includes(r.myTeam);
-  const canBuzz = s.phase === 'reading' && !!t && !r.isReader && !!r.myTeam && !myTeamLocked && !s.paused;
+  // While the connection is stalled a buzz couldn't reach the server in time: the button says so instead.
+  const online = usePing().online;
+  const canBuzz = s.phase === 'reading' && !!t && !r.isReader && !!r.myTeam && !myTeamLocked && !s.paused && online;
   const iAmAnswering = s.phase === 'buzz' && s.buzz?.playerId === r.me && !s.buzz.awaitingRuling;
   const bonusDone = s.phase === 'bonus' && s.bonus?.done;
   // The site admin can move things along in any room.
@@ -36,6 +41,16 @@ export function Stage({ s }: { s: PublicState }) {
   const keeper = useRef<HTMLInputElement>(null);
 
   useEffect(() => setBuzzing(false), [s.phase, t?.num]);
+  // Phones: is the card's own answer line on screen (and not under the pinned Next button)? If not, a copy shows above Next.
+  const [answerSeen, setAnswerSeen] = useState(true);
+  useEffect(() => {
+    setAnswerSeen(true);
+    const el = s.phase === 'tossupEnd' ? document.querySelector('.stage .card.tossup .answer') : null;
+    if (!el || typeof IntersectionObserver === 'undefined') return;
+    const io = new IntersectionObserver(([e]) => setAnswerSeen(e.isIntersecting), { rootMargin: '0px 0px -160px 0px', threshold: 1 });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [s.phase, t?.num]);
   // A buzz the server didn't award (someone was faster) lets go after a moment.
   useEffect(() => {
     if (!buzzing) return;
@@ -89,7 +104,7 @@ export function Stage({ s }: { s: PublicState }) {
       } else if (e.code === keys.next) {
         // Held down, the key would skip tossup after tossup; and a second press just after Next would skip the new one.
         if (e.repeat || (s.phase === 'reading' && Date.now() - readingSince.current.at < TAP_GUARD_MS)) return;
-        if (canNext || s.vote || (canSkip && !s.survival && (s.phase === 'reading' || s.phase === 'bonus'))) act('game:next');
+        if (canNext || s.vote || (canSkip && !s.survival && (s.phase === 'reading' || s.phase === 'bonus'))) act('game:next', stepOf(s));
       } else if (s.vote && /^[1-9]$/.test(e.key) && s.vote.options[Number(e.key) - 1]) {
         act('vote', s.vote.options[Number(e.key) - 1]);
       } else if (e.code === keys.nextWord && r.isController && s.phase === 'reading' && t) {
@@ -115,17 +130,21 @@ export function Stage({ s }: { s: PublicState }) {
         {s.buzz?.awaitingRuling && r.isReader && <RulingBox given={s.buzz.awaitingRuling.given} suggestion={s.buzz.awaitingRuling.suggestion} />}
         {s.phase === 'reading' && !r.isReader && (
           <button className={`buzzer ${canBuzz ? '' : 'disabled'} ${buzzing ? 'pressed' : ''}`} onPointerDown={tapBuzz} onTouchEnd={openKeyboard} onClick={tapBuzz} disabled={!canBuzz}>
-            {!r.myTeam ? 'Spectating' : myTeamLocked ? 'Locked out' : s.paused ? 'Paused' : buzzing ? '…' : 'BUZZ'}
+            {!r.myTeam ? 'Spectating' : myTeamLocked ? 'Locked out' : s.paused ? 'Paused' : !online ? 'Reconnecting…' : buzzing ? '…' : 'BUZZ'}
             <small>{canBuzz ? (isTouch() ? 'tap' : `${keyLabel(keys.buzz)} / tap`) : ''}</small>
           </button>
         )}
         {r.isController && t && s.phase === 'reading' && !r.fixed && <ReaderControls s={s} />}
-        {isAdmin && !r.isController && t && s.phase === 'reading' && !s.survival && <button className="btn ghost" onClick={() => act('game:next')}>Skip tossup</button>}
+        {isAdmin && !r.isController && t && s.phase === 'reading' && !s.survival && <button className="btn ghost" onClick={() => act('game:next', stepOf(s))}>Skip tossup</button>}
         {canSkip && !s.survival && (s.phase === 'buzz' || (s.phase === 'bonus' && !bonusDone)) && (
-          <button className="btn ghost" onClick={() => act('game:next')}>Skip {s.phase === 'bonus' ? 'bonus' : 'tossup'}</button>
+          <button className="btn ghost" onClick={() => act('game:next', stepOf(s))}>Skip {s.phase === 'bonus' ? 'bonus' : 'tossup'}</button>
+        )}
+        {/* Phones: the answer line, where it can be seen; on the card it's often below the fold or under Next. */}
+        {s.phase === 'tossupEnd' && t?.answerHtml && !answerSeen && (
+          <div className="answer-peek" aria-hidden="true"><span className="label">ANSWER</span> <span dangerouslySetInnerHTML={{ __html: t.answerHtml }} /></div>
         )}
         {canNext && (
-          <button className="btn primary big next-btn" onClick={() => act('game:next')} disabled={s.paused}>
+          <button className="btn primary big next-btn" onClick={() => act('game:next', stepOf(s))} disabled={s.paused}>
             {s.survival?.done ? 'See results' : s.phase === 'tossupEnd' && s.tossup?.bonusTeamId ? 'Read bonus' : lastOne ? 'Finish game' : s.settings.source === 'lightning' ? 'Next question' : 'Next tossup'} <kbd>{keyLabel(keys.next)}</kbd>
           </button>
         )}
@@ -144,7 +163,7 @@ function VotePanel({ s }: { s: PublicState }) {
     <div className="vote" role="group" aria-label="Vote on the next topic">
       <div className="vote-head">
         <span>Topic for the next {v.runLength === 1 ? 'question' : `${v.runLength} questions`} <span className="muted small">· {v.voted}/{v.voters} voted</span></span>
-        <button className="btn ghost small" onClick={() => act('game:next')} disabled={s.paused}>Start now</button>
+        <button className="btn ghost small" onClick={() => act('game:next', stepOf(s))} disabled={s.paused}>Start now</button>
       </div>
       <div className="vote-options">
         {v.options.map((o, i) => (
@@ -495,7 +514,7 @@ function ReaderControls({ s }: { s: PublicState }) {
             )}
           </>
         )}
-        <button className="btn ghost small icon" onClick={() => act('game:next')} title={`Skip this tossup (${keyLabel(keys.next)})`} aria-label="Skip this tossup">
+        <button className="btn ghost small icon" onClick={() => act('game:next', stepOf(s))} title={`Skip this tossup (${keyLabel(keys.next)})`} aria-label="Skip this tossup">
           <Icon name="skip" />
         </button>
       </div>
@@ -514,7 +533,7 @@ function ReaderControls({ s }: { s: PublicState }) {
           </label>
         </>
       )}
-      <button className="btn ghost" onClick={() => act('game:next')}>Skip <kbd>{keyLabel(keys.next)}</kbd></button>
+      <button className="btn ghost" onClick={() => act('game:next', stepOf(s))}>Skip <kbd>{keyLabel(keys.next)}</kbd></button>
     </div>
   );
 }

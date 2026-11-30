@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import type { BuzzMarker, PublicState } from '../../shared/types';
 import { call, serverNow } from '../socket';
 
+/** Teams that take part in the standings: an empty team that never scored isn't "tied for 1st". */
+export const playingTeams = (s: PublicState) => s.teams.filter((t) => t.playerIds.length > 0 || t.points !== 0 || t.bonusesHeard > 0);
+
 /** Re-render on an interval while `active` (for countdowns). */
 export function useNow(active: boolean, ms = 100) {
   const [now, setNow] = useState(serverNow());

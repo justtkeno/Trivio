@@ -166,6 +166,6 @@ const prevDay = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) - 86_40
 /** Accounts play as themselves; guests are identified by a random key their browser keeps. */
 export function playerKeyFor(accountId: string | undefined, guestKey: unknown): string | null {
   if (accountId) return `a:${accountId}`;
-  const k = String(guestKey ?? '');
+  const k = typeof guestKey === 'string' ? guestKey : '';
   return /^[a-z0-9]{12,40}$/i.test(k) ? `g:${k}` : null;
 }
