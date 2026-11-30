@@ -22,9 +22,10 @@ import { AnimatedScore, Scoreboard } from './Scoreboard';
 import { SettingsPanel } from './SettingsPanel';
 import { Stage } from './Stage';
 import { Summary } from './Summary';
-import { act, roles, toast } from './util';
+import { act, playingTeams, roles, toast } from './util';
 import { SendFeedback } from './SendFeedback';
 import { PingChip } from './Ping';
+import { usePing } from '../ping';
 import { Icon } from './Icon';
 import { Tutorial } from './Tutorial';
 
@@ -120,11 +121,13 @@ export function RoomView({ state: s, chat, connected, fresh, onRename, onLeave, 
   };
   const openProtests = s.protests.length;
   const openBigScreen = () => window.open(`/watch/${s.code}`, '_blank', 'noopener');
+  // A stalled connection shows the banner too, long before the socket itself gives up on it.
+  const net = usePing();
   const endPrompt = s.survival ? 'End this run now? It counts as finished, with the tossups you’ve played.' : 'End the game and show the summary?';
 
   return (
     <div className={`room ${s.phase === 'reading' ? 'is-reading' : ''}`}>
-      {!connected && <div className="conn-banner" role="status"><span className="spinner" /> Connection lost — reconnecting…</div>}
+      {(!connected || !net.online) && <div className="conn-banner" role="status"><span className="spinner" /> Connection lost — reconnecting…</div>}
       <header className={`topbar ${menu ? 'menu-open' : ''}`} ref={topbar}>
         <button className="brand small brand-home" onClick={leave} aria-label="Leave room and go home" title="Home"><Logo /><span className="hide-sm">Trivio</span></button>
         {s.daily ? (
@@ -311,7 +314,7 @@ function MobileStrip({ s, unread, protests, onOpen }: { s: PublicState; unread: 
   const r = roles(s);
   const teams = s.settings.mode === 'teams';
   const sides = teams
-    ? [...s.teams].sort((a, b) => b.points - a.points).map((t) => ({ id: t.id, name: t.name, pts: t.points }))
+    ? playingTeams(s).sort((a, b) => b.points - a.points).map((t) => ({ id: t.id, name: t.name, pts: t.points }))
     : s.players.filter((p) => p.id !== s.readerId).sort((a, b) => b.stats.points - a.stats.points).map((p) => ({ id: p.id, name: p.name, pts: p.stats.points }));
   const mineId = teams ? r.myTeam : r.me;
   const mine = sides.find((x) => x.id === mineId);

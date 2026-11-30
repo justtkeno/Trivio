@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { PublicState } from '../../shared/types';
 import { ScoreGraph } from './ScoreGraph';
 import { shareRecap } from '../recap';
-import { act, fmtPct, roles } from './util';
+import { act, fmtPct, playingTeams, roles } from './util';
 import { useAccount, useXpNews } from '../account';
 import { fmtMultiplier } from '../../shared/levels';
 
@@ -61,7 +61,7 @@ export function Summary({ s }: { s: PublicState }) {
         <table className="stats">
           <thead><tr><th>Team</th><th className="num">Points</th><th className="num">Bonuses</th><th className="num">PPB</th></tr></thead>
           <tbody>
-            {[...s.teams].sort((a, b) => b.points - a.points).map((t) => (
+            {playingTeams(s).sort((a, b) => b.points - a.points).map((t) => (
               <tr key={t.id}><td>{t.name}</td><td className="num">{t.points}</td><td className="num">{t.bonusesHeard}</td><td className="num">{t.bonusesHeard ? (t.bonusPoints / t.bonusesHeard).toFixed(2) : '—'}</td></tr>
             ))}
           </tbody>
@@ -117,7 +117,7 @@ export function Summary({ s }: { s: PublicState }) {
 /** 1st, 2nd and 3rd (teams, or players in free-for-all) on a small podium. Ties share a step. */
 function Podium({ s }: { s: PublicState }) {
   const sides = s.settings.mode === 'teams'
-    ? s.teams.map((t) => ({ id: t.id, name: t.name, points: t.points, you: t.playerIds.includes(s.you ?? '') }))
+    ? playingTeams(s).map((t) => ({ id: t.id, name: t.name, points: t.points, you: t.playerIds.includes(s.you ?? '') }))
     : s.players.filter((p) => p.id !== s.readerId && (p.stats.heard || p.stats.buzzes)).map((p) => ({ id: p.id, name: p.name, points: p.stats.points, you: p.id === s.you }));
   if (sides.length < 2) return null;
   const sorted = [...sides].sort((a, b) => b.points - a.points);

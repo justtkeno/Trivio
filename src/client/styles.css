@@ -1264,6 +1264,8 @@ h3 { font-weight: 700; }
 /* ---------- long names and small screens (found by the fake-player test) ---------- */
 /* One long word as a name wraps instead of pushing the score columns off the screen. */
 .scoreboard td.name, .summary .stats td:first-child, .summary .stats th:first-child { white-space: normal; overflow-wrap: anywhere; }
+/* ...but never narrower than a short name: with `anywhere` alone the table squeezed names to one letter per line. */
+.summary .stats td:first-child, .summary .stats th:first-child { min-width: 6.5em; }
 .summary h3, .summary h2 { overflow-wrap: anywhere; }
 /* Phones: room under the fixed "Next tossup" bar, so nothing (like the Report form's Send) hides beneath it. */
 @media (max-width: 860px) { .stage-col:has(.next-btn) { padding-bottom: 92px; } }
@@ -1300,4 +1302,24 @@ h3 { font-weight: 700; }
   .next-btn, .vote { position: static; box-shadow: none; }
   .next-btn { min-height: 64px; white-space: normal; }
   .toast { bottom: 12px; }
+}
+
+/* ---------- the answer after a tossup, on phones ---------- */
+/* The card's own answer line is often below the fold (and under the pinned Next button): a short copy sits above Next. */
+.answer-peek { display: none; }
+@media (max-width: 860px) {
+  .answer-peek {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+    position: fixed; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); z-index: 10;
+    background: var(--surface); border: 1px solid var(--edge); border-radius: 2px; padding: .45rem .75rem;
+    font: 1rem/1.35 var(--serif); color: var(--text);
+  }
+  .actionbar:has(.next-btn) .answer-peek { bottom: calc(max(12px, env(safe-area-inset-bottom)) + 72px); }
+  .answer-peek .label { font: 700 .68rem/1 var(--mono); letter-spacing: .08em; color: var(--muted); margin-right: .3rem; }
+  .answer-peek b, .answer-peek strong { font-weight: 700; }
+  .stage-col:has(.answer-peek) { padding-bottom: 150px; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .answer-peek { position: static; flex: none; -webkit-line-clamp: 3; }
+  .stage-col:has(.answer-peek) { padding-bottom: 0; }
 }
