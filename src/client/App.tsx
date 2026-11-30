@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { ChatMessage, PublicState } from '../shared/types';
+import type { ChatMessage, PublicState, ReviewItem } from '../shared/types';
 import type { PresetSettings } from '../shared/presets';
 import { Home } from './components/Home';
 import { ConfirmEmail, ResetPassword } from './components/Account';
@@ -47,6 +47,8 @@ function Player() {
   // The seat token is also kept here: with site storage blocked, prefs can't hold it, and every reconnect made a new seat.
   const joined = useRef<{ code: string; name: string; token?: string } | null>(null);
   const lastBuzzer = useRef<string | null>(null);
+  /** The room's review list: broadcasts only carry it when it changed, so the last copy is kept here. */
+  const review = useRef<{ code: string; version?: number; items: ReviewItem[]; asking?: boolean }>({ code: '', items: [] });
   const autoJoined = useRef(false);
   // True when this player was dropped into a room with a random name, so the lobby offers a rename.
   const [fresh, setFresh] = useState(false);
@@ -80,7 +82,24 @@ function Player() {
   }, []);
 
   useEffect(() => {
-    const onState = (s: PublicState) => {
+    const onState = (raw: PublicState) => {
+      let s = raw;
+      const kept = review.current;
+      if (raw.review) review.current = { code: raw.code, version: raw.reviewVersion, items: raw.review };
+      else {
+        const current = kept.code === raw.code && kept.version === raw.reviewVersion;
+        s = { ...raw, review: kept.code === raw.code ? kept.items : [] };
+        // Ours is missing or out of date (just joined, or missed an update): ask for the room's list once.
+        if (!current && !(kept.asking && kept.code === raw.code)) {
+          review.current = { ...kept, code: raw.code, items: s.review, asking: true };
+          const asked = review.current;
+          call<{ review: ReviewItem[]; reviewVersion: number }>('room:review').then((r) => {
+            if (review.current !== asked) return; // a newer list arrived with a broadcast meanwhile
+            review.current = { code: raw.code, version: r.reviewVersion, items: r.review };
+            setState((prev) => (prev?.code === raw.code ? { ...prev, review: r.review } : prev));
+          }).catch(() => { if (review.current === asked) review.current = { ...asked, asking: false }; });
+        }
+      }
       setState(s);
       const buzzer = s.buzz?.playerId ?? null;
       if (buzzer && buzzer !== lastBuzzer.current) play(buzzer === s.you ? 'buzzMine' : 'buzzOther');

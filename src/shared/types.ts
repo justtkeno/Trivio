@@ -79,6 +79,15 @@ export type Phase =
   | 'bonus'
   | 'gameOver';
 
+/**
+ * Which step of the game a Next / Skip press was meant for. The client sends it with `game:next`, and the server ignores
+ * a press for a step that is already over: a double tap, or the host and reader pressing together, would otherwise
+ * skip the question that just started.
+ */
+export function stepKey(phase: Phase, tossupNum: number, bonusNum: number, bonusDone: boolean, voting: boolean) {
+  return `${phase}:${tossupNum}:${bonusNum}:${bonusDone ? 1 : 0}:${voting ? 1 : 0}`;
+}
+
 export type BuzzKind = 'power' | 'ten' | 'neg' | 'zero';
 export type Verdict = 'correct' | 'prompt' | 'incorrect';
 
@@ -306,7 +315,10 @@ export interface PublicState {
   teams: PublicTeam[];
   rulings: Ruling[];
   protests: Protest[];
+  /** Finished tossups in full. Broadcasts leave it out while it hasn't changed: the client keeps its copy (see `reviewVersion`). */
   review: ReviewItem[];
+  /** Counts changes to the review list; a client whose copy is older asks for it with `room:review`. */
+  reviewVersion?: number;
   /** Review items (tossup numbers) this viewer already reported. */
   reported?: number[];
   tossupsRead: number;

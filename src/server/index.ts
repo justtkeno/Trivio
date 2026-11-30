@@ -1,6 +1,7 @@
 import express from 'express';
 import { createServer } from 'node:http';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Server, type Socket } from 'socket.io';
@@ -275,18 +276,42 @@ function makeRoom(): Room {
 // ---------- saving rooms across restarts ----------
 
 let lastSaved = 0;
+/** Each room's saved JSON: only rooms active since it was made are serialized again, so a save stays cheap with many rooms. */
+let savedJson = new Map<string, { at: number; json: string }>();
+let saving = false;
+/**
+ * Every few seconds (when something changed) and on shutdown (`force`, written synchronously before exiting).
+ * The periodic save writes in the background, so a big file never holds up the game.
+ */
 function saveRooms(force = false) {
   const rooms = [...store.all()];
-  if (!force && !rooms.some((r) => r.s.lastActive > lastSaved)) return;
+  if (!force && (saving || !rooms.some((r) => r.s.lastActive > lastSaved))) return;
+  const startedAt = Date.now();
+  const next = new Map<string, { at: number; json: string }>();
+  for (const r of rooms) {
+    const cached = savedJson.get(r.s.code);
+    next.set(r.s.code, !force && cached && cached.at > r.s.lastActive ? cached : { at: startedAt, json: JSON.stringify(r.toJSON()) });
+  }
+  savedJson = next;
+  const body = `{"savedAt":${startedAt},"rooms":[${[...next.values()].map((x) => x.json).join(',')}]}`;
+  const tmp = `${SAVE_FILE}.tmp`;
   try {
     mkdirSync(DATA_DIR, { recursive: true });
-    const tmp = `${SAVE_FILE}.tmp`;
-    writeFileSync(tmp, JSON.stringify({ savedAt: Date.now(), rooms: rooms.map((r) => r.toJSON()) }));
-    renameSync(tmp, SAVE_FILE);
-    lastSaved = Date.now();
+    if (force) {
+      writeFileSync(tmp, body);
+      renameSync(tmp, SAVE_FILE);
+      lastSaved = startedAt;
+      return;
+    }
   } catch (e) {
-    console.error('Could not save rooms:', e);
+    return console.error('Could not save rooms:', e);
   }
+  saving = true;
+  writeFile(tmp, body)
+    .then(() => rename(tmp, SAVE_FILE))
+    .then(() => { lastSaved = startedAt; })
+    .catch((e) => console.error('Could not save rooms:', e))
+    .finally(() => { saving = false; });
 }
 
 function restoreRooms() {
@@ -314,9 +339,39 @@ setInterval(() => { for (const room of store.all()) botsFor(room).tick(); }, 100
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
   process.on(sig, () => { saveRooms(true); fileAccounts?.flush(); reportStore.flush(); feedback.flush(); stats.flush(); boosts.flush(); process.exit(0); });
 }
+// A promise nobody awaited failed: log it. Exiting would end every game on the server over one request.
+process.on('unhandledRejection', (e: any) => console.error('Unhandled rejection:', e?.stack ?? e));
 
 /** Last invite per sender and friend, so nobody can spam someone with invites. */
 const lastInvite = new Map<string, number>();
+
+/** The client's address (Render puts it in x-forwarded-for). */
+const ipOf = (socket: Socket) => String(socket.handshake.headers['x-forwarded-for'] ?? socket.handshake.address ?? '').split(',')[0].trim();
+
+/**
+ * At most `n` of an action per `ms` for each key (a connection or an address), so one client can't flood a room's
+ * chat or the server's room list. `allow` records the attempt and says whether it may go ahead.
+ */
+function rateLimit(n: number, ms: number) {
+  const hits = new Map<string, number[]>();
+  setInterval(() => { const cut = Date.now() - ms; for (const [k, ts] of hits) if (ts[ts.length - 1] < cut) hits.delete(k); }, 60_000).unref();
+  return {
+    allow(key: string) {
+      const now = Date.now();
+      const ts = (hits.get(key) ?? []).filter((t) => now - t < ms);
+      const ok = ts.length < n;
+      if (ok) ts.push(now);
+      hits.set(key, ts);
+      return ok;
+    },
+  };
+}
+const chatLimit = rateLimit(8, 10_000);
+const renameLimit = rateLimit(5, 60_000);
+const createLimit = rateLimit(10, 60_000);
+/** A whole school on one wifi address still has room for every class to make a room. */
+const createLimitIp = rateLimit(40, 60_000);
+const SLOW_DOWN = 'Slow down a little, then try again.';
 const INVITE_GAP_MS = 20_000;
 setInterval(() => { const cut = Date.now() - INVITE_GAP_MS; for (const [k, t] of lastInvite) if (t < cut) lastInvite.delete(k); }, 60_000).unref();
 
@@ -339,13 +394,32 @@ function handle(socket: Socket, fn: (room: Room, playerId: string, ...args: any[
   };
 }
 
+/**
+ * A socket handler that throws (or whose promise rejects) is logged and dropped instead of crashing the process.
+ * Handlers still check their own input; this is the safety net for whatever they miss.
+ */
+function guarded(event: string, fn: (...args: any[]) => unknown) {
+  return (...args: any[]) => {
+    try {
+      const r = fn(...args);
+      if (r instanceof Promise) r.catch((e) => console.error(`Socket event ${event} failed:`, e?.message ?? e));
+    } catch (e: any) {
+      console.error(`Socket event ${event} failed:`, e?.message ?? e);
+    }
+  };
+}
+/** A message payload that should be an object: anything else (null, a string, an array) reads as empty. */
+const payload = <T extends object>(x: unknown): Partial<T> => (x && typeof x === 'object' && !Array.isArray(x) ? x as Partial<T> : {});
+
 // Logged-in players: the session cookie rides along with the socket handshake.
 io.use(accounts.socketMiddleware);
 
 io.on('connection', (socket) => {
-  socket.on('time', (ack: (t: number) => void) => typeof ack === 'function' && ack(Date.now()));
+  // Every handler runs guarded: one malformed message must never take the whole server (and every room) down.
+  const on = (event: string, fn: (...args: any[]) => unknown) => socket.on(event, guarded(event, fn));
+  on('time', (ack: (t: number) => void) => typeof ack === 'function' && ack(Date.now()));
   // The client's own ping chip times this round trip.
-  socket.on('net:echo', (ack: () => void) => typeof ack === 'function' && ack());
+  on('net:echo', (ack: () => void) => typeof ack === 'function' && ack());
   void boosts.ready.then(() => socket.emit('xp:boost', boosts.viewFor(accounts.of(socket)?.id)));
 
   /** Moving to another room: stop getting the old room's updates, and go offline there unless another tab is still in it. */
@@ -373,10 +447,13 @@ io.on('connection', (socket) => {
     }
   };
 
-  socket.on('room:create', ({ name, solo, settings }: { name: string; solo?: boolean; settings?: Partial<Settings> }, ack: Ack) => {
+  on('room:create', (raw: unknown, ack: Ack) => {
+    if (typeof ack !== 'function') return;
+    if (!createLimit.allow(socket.id) || !createLimitIp.allow(ipOf(socket))) return ack({ ok: false, error: SLOW_DOWN });
+    const { name, solo, settings } = payload<{ name: string; solo?: boolean; settings?: Partial<Settings> }>(raw);
     if (!String(name ?? '').trim()) return ack({ ok: false, error: 'Pick a display name.' });
     const room = makeRoom();
-    enter(room, name, undefined, ack);
+    enter(room, String(name), undefined, ack);
     const host = (socket.data as SocketData).playerId;
     // Start from the settings this host used last time (saved in their browser).
     if (host && settings && typeof settings === 'object') {
@@ -389,8 +466,9 @@ io.on('connection', (socket) => {
   });
 
   // Big-screen spectator view: receives state, never plays.
-  socket.on('room:watch', ({ code }: { code: string }, ack: Ack) => {
+  on('room:watch', (raw: unknown, ack: Ack) => {
     if (typeof ack !== 'function') return;
+    const { code } = payload<{ code: string }>(raw);
     const room = store.get(String(code ?? '').trim());
     if (!room) return ack({ ok: false, error: `No room with code ${String(code).toUpperCase()}.` });
     // Watching someone's daily or survival run would show its questions and answers to people who haven't played yet.
@@ -408,8 +486,9 @@ io.on('connection', (socket) => {
 
   // ---------- daily challenge ----------
 
-  socket.on('daily:status', async ({ key }: { key?: string } = {}, ack: Ack) => {
+  on('daily:status', async (raw: unknown, ack: Ack) => {
     if (typeof ack !== 'function') return;
+    const { key } = payload<{ key?: string }>(raw);
     try {
       const playerKey = playerKeyFor(accounts.of(socket)?.id, key);
       void stats.visit(playerKey); // the home screen asks for this on every visit
@@ -421,8 +500,9 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('daily:start', async ({ name, key }: { name?: string; key?: string } = {}, ack: Ack) => {
+  on('daily:start', async (raw: unknown, ack: Ack) => {
     if (typeof ack !== 'function') return;
+    const { name, key } = payload<{ name?: string; key?: string }>(raw);
     const playerKey = playerKeyFor(accounts.of(socket)?.id, key);
     if (!playerKey) return ack({ ok: false, error: 'Could not identify this browser. Reload and try again.' });
     if (!String(name ?? '').trim()) return ack({ ok: false, error: 'Pick a display name.' });
@@ -453,8 +533,9 @@ io.on('connection', (socket) => {
 
   // ---------- survival ----------
 
-  socket.on('survival:status', async ({ key }: { key?: string } = {}, ack: Ack) => {
+  on('survival:status', async (raw: unknown, ack: Ack) => {
     if (typeof ack !== 'function') return;
+    const { key } = payload<{ key?: string }>(raw);
     try {
       const playerKey = playerKeyFor(accounts.of(socket)?.id, key);
       ack({ ok: true, status: await survival.status(playerKey, !!playerKey && !!runningSurvival(playerKey)) });
@@ -464,8 +545,9 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('survival:start', async ({ name, key }: { name?: string; key?: string } = {}, ack: Ack) => {
+  on('survival:start', async (raw: unknown, ack: Ack) => {
     if (typeof ack !== 'function') return;
+    const { name, key } = payload<{ name?: string; key?: string }>(raw);
     const playerKey = playerKeyFor(accounts.of(socket)?.id, key);
     if (!playerKey) return ack({ ok: false, error: 'Could not identify this browser. Reload and try again.' });
     if (!String(name ?? '').trim()) return ack({ ok: false, error: 'Pick a display name.' });
@@ -486,10 +568,12 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('room:join', ({ code, name, token }: { code: string; name: string; token?: string }, ack: Ack) => {
+  on('room:join', (raw: unknown, ack: Ack) => {
+    if (typeof ack !== 'function') return;
+    const { code, name, token } = payload<{ code: string; name: string; token?: string }>(raw);
     const room = store.get(String(code ?? '').trim());
     if (!room) return ack({ ok: false, error: `No room with code ${String(code).toUpperCase()}.` });
-    enter(room, name, token, ack);
+    enter(room, String(name ?? ''), typeof token === 'string' ? token : undefined, ack);
   });
 
   // ---------- site admin, from any page ----------
@@ -501,7 +585,7 @@ io.on('connection', (socket) => {
   };
 
   // Everyone on the site right now, and every live room.
-  socket.on('site:overview', (ack: Ack) => {
+  on('site:overview', (ack: Ack) => {
     if (typeof ack !== 'function' || !siteAdmin(ack)) return;
     const accountIds = new Set<string>();
     for (const s of io.sockets.sockets.values()) { const a = accounts.of(s); if (a) accountIds.add(a.id); }
@@ -520,7 +604,7 @@ io.on('connection', (socket) => {
   });
 
   // A big message on every screen on the site. Players mid-daily-challenge or mid-survival-run are skipped so it can't cost them a buzz.
-  socket.on('site:announce', (text: unknown, ack: Ack) => {
+  on('site:announce', (text: unknown, ack: Ack) => {
     if (typeof ack !== 'function' || !siteAdmin(ack)) return;
     const clean = String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, 140);
     if (!clean) return ack({ ok: false, error: 'Type a message first.' });
@@ -538,7 +622,7 @@ io.on('connection', (socket) => {
   });
 
   // Shut a room down: everyone in it goes back to the home screen.
-  socket.on('site:closeRoom', (code: unknown, ack: Ack) => {
+  on('site:closeRoom', (code: unknown, ack: Ack) => {
     if (typeof ack !== 'function' || !siteAdmin(ack)) return;
     const room = store.get(String(code ?? ''));
     if (!room) return ack({ ok: false, error: 'That room is already gone.' });
@@ -560,7 +644,7 @@ io.on('connection', (socket) => {
   });
 
   // Open question reports, grouped by question.
-  socket.on('site:reports', async (ack: Ack) => {
+  on('site:reports', async (ack: Ack) => {
     if (typeof ack !== 'function' || !siteAdmin(ack)) return;
     try {
       ack({ ok: true, ...(await reports.openGroups()) });
@@ -571,7 +655,7 @@ io.on('connection', (socket) => {
   });
 
   // Owner stats: visitors and games per day, popular modes.
-  socket.on('site:stats', async (ack: Ack) => {
+  on('site:stats', async (ack: Ack) => {
     if (typeof ack !== 'function' || !siteAdmin(ack)) return;
     try {
       ack({ ok: true, stats: await stats.view() });
@@ -582,7 +666,7 @@ io.on('connection', (socket) => {
   });
 
   // Player feedback, newest first.
-  socket.on('site:feedback', async (ack: Ack) => {
+  on('site:feedback', async (ack: Ack) => {
     if (typeof ack !== 'function' || !siteAdmin(ack)) return;
     try {
       ack({ ok: true, items: await feedback.list() });
@@ -592,7 +676,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('site:feedbackDone', async (id: unknown, done: unknown, ack: Ack) => {
+  on('site:feedbackDone', async (id: unknown, done: unknown, ack: Ack) => {
     if (typeof ack !== 'function' || !siteAdmin(ack)) return;
     try {
       ack((await feedback.setDone(id, done)) ? { ok: true } : { ok: false, error: 'That feedback is gone.' });
@@ -603,7 +687,7 @@ io.on('connection', (socket) => {
   });
 
   // Close every open report of one question, as fixed (resolved) or not a problem (dismissed).
-  socket.on('site:resolveReport', async (p: { source?: unknown; questionId?: unknown; status?: unknown } | undefined, ack: Ack) => {
+  on('site:resolveReport', async (p: { source?: unknown; questionId?: unknown; status?: unknown } | undefined, ack: Ack) => {
     if (typeof ack !== 'function') return;
     const admin = siteAdmin(ack);
     if (!admin) return;
@@ -630,7 +714,7 @@ io.on('connection', (socket) => {
   const screensOf = (key: string) => [...io.sockets.sockets.values()].filter((s) => personKey(s) === key);
 
   // Everyone on the site right now: one row per account (all their screens) or per guest screen.
-  socket.on('site:online', (ack: Ack) => {
+  on('site:online', (ack: Ack) => {
     if (typeof ack !== 'function' || !siteAdmin(ack)) return;
     const people = new Map<string, { key: string; name: string; username: string | null; admin: boolean; screens: number; rooms: string[]; busy: boolean }>();
     for (const s of io.sockets.sockets.values()) {
@@ -651,7 +735,7 @@ io.on('connection', (socket) => {
   });
 
   // A private big message on one person's screens (account or guest screen).
-  socket.on('site:whisper', (p: { key?: unknown; text?: unknown } | undefined, ack: Ack) => {
+  on('site:whisper', (p: { key?: unknown; text?: unknown } | undefined, ack: Ack) => {
     if (typeof ack !== 'function' || !siteAdmin(ack)) return;
     const text = String(p?.text ?? '').replace(/\s+/g, ' ').trim().slice(0, 140);
     if (!text) return ack({ ok: false, error: 'Type a message first.' });
@@ -662,7 +746,7 @@ io.on('connection', (socket) => {
   });
 
   // Shake one person's screens (key), or every screen on the site (no key).
-  socket.on('site:shake', (key: unknown, ack: Ack) => {
+  on('site:shake', (key: unknown, ack: Ack) => {
     if (typeof ack !== 'function' || !siteAdmin(ack)) return;
     const screens = (key ? screensOf(String(key)) : [...io.sockets.sockets.values()]).filter(reachable);
     for (const s of screens) s.emit('shake', { at: Date.now() });
@@ -670,7 +754,7 @@ io.on('connection', (socket) => {
   });
 
   // A big message to everyone in one room (players and big screens).
-  socket.on('site:roomAnnounce', (p: { code?: unknown; text?: unknown } | undefined, ack: Ack) => {
+  on('site:roomAnnounce', (p: { code?: unknown; text?: unknown } | undefined, ack: Ack) => {
     if (typeof ack !== 'function' || !siteAdmin(ack)) return;
     const room = store.get(String(p?.code ?? ''));
     if (!room) return ack({ ok: false, error: 'That room is gone.' });
@@ -685,13 +769,13 @@ io.on('connection', (socket) => {
 
   const boostList = () => boosts.active().map((b) => ({ id: b.id, multiplier: b.multiplier, startedAt: b.startedAt, endsAt: b.endsAt, username: b.username }));
 
-  socket.on('site:boosts', (ack: Ack) => {
+  on('site:boosts', (ack: Ack) => {
     if (typeof ack !== 'function' || !siteAdmin(ack)) return;
     ack({ ok: true, boosts: boostList() });
   });
 
   // Start a boost for everyone (no username) or one account.
-  socket.on('site:boostStart', async (p: { multiplier?: unknown; minutes?: unknown; username?: unknown } | undefined, ack: Ack) => {
+  on('site:boostStart', async (p: { multiplier?: unknown; minutes?: unknown; username?: unknown } | undefined, ack: Ack) => {
     if (typeof ack !== 'function') return;
     const admin = siteAdmin(ack);
     if (!admin) return;
@@ -708,7 +792,7 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('site:boostEnd', async (id: unknown, ack: Ack) => {
+  on('site:boostEnd', async (id: unknown, ack: Ack) => {
     if (typeof ack !== 'function' || !siteAdmin(ack)) return;
     try {
       await boosts.end(id);
@@ -720,7 +804,7 @@ io.on('connection', (socket) => {
   });
 
   // Account search for the Players tab.
-  socket.on('site:users', async (query: unknown, ack: Ack) => {
+  on('site:users', async (query: unknown, ack: Ack) => {
     if (typeof ack !== 'function' || !siteAdmin(ack)) return;
     try {
       const users = await accounts.adminSearch(String(query ?? ''));
@@ -733,7 +817,7 @@ io.on('connection', (socket) => {
   });
 
   // Log an account out on every device, and drop its open screens back to guest.
-  socket.on('site:logoutUser', async (username: unknown, ack: Ack) => {
+  on('site:logoutUser', async (username: unknown, ack: Ack) => {
     if (typeof ack !== 'function' || !siteAdmin(ack)) return;
     try {
       const id = await accounts.adminLogout(String(username ?? ''));
@@ -747,7 +831,7 @@ io.on('connection', (socket) => {
   });
 
   // Server facts for the Server tab.
-  socket.on('site:server', async (ack: Ack) => {
+  on('site:server', async (ack: Ack) => {
     if (typeof ack !== 'function' || !siteAdmin(ack)) return;
     const mem = process.memoryUsage();
     ack({
@@ -763,7 +847,7 @@ io.on('connection', (socket) => {
   });
 
   // Send a test email to this admin's own address.
-  socket.on('site:testEmail', async (ack: Ack) => {
+  on('site:testEmail', async (ack: Ack) => {
     if (typeof ack !== 'function') return;
     const admin = siteAdmin(ack);
     if (!admin) return;
@@ -777,13 +861,13 @@ io.on('connection', (socket) => {
   });
 
   // "Send feedback" from anywhere in the app, signed in or not.
-  socket.on('feedback:send', async (p: { kind?: unknown; message?: unknown; where?: unknown; device?: unknown; name?: unknown } | undefined, ack: Ack) => {
+  on('feedback:send', async (p: { kind?: unknown; message?: unknown; where?: unknown; device?: unknown; name?: unknown } | undefined, ack: Ack) => {
     if (typeof ack !== 'function') return;
     const a = accounts.of(socket);
     const { code, playerId } = socket.data as SocketData;
     const seat = code ? store.get(code)?.s.players.find((x) => x.id === playerId) : undefined;
     const from = a?.username ?? seat?.name ?? String(p?.name ?? '');
-    const ip = String(socket.handshake.headers['x-forwarded-for'] ?? socket.handshake.address ?? '').split(',')[0].trim();
+    const ip = ipOf(socket);
     try {
       await feedback.submit(p ?? {}, from, a?.username ?? null, [`s:${socket.id}`, a ? `a:${a.id}` : `ip:${ip}`]);
       ack({ ok: true });
@@ -794,7 +878,7 @@ io.on('connection', (socket) => {
   });
 
   // A player flags a finished question in their room. The client only names the review item; the room looks up the question.
-  socket.on('question:report', async (num: unknown, reason: unknown, note: unknown, ack: Ack) => {
+  on('question:report', async (num: unknown, reason: unknown, note: unknown, ack: Ack) => {
     if (typeof ack !== 'function') return;
     const { code, playerId } = socket.data as SocketData;
     const room = code ? store.get(code) : undefined;
@@ -815,7 +899,7 @@ io.on('connection', (socket) => {
   });
 
   // Invite a friend into the room you're in. They get a banner wherever they are on the site.
-  socket.on('friend:invite', async (username: unknown, ack: Ack) => {
+  on('friend:invite', async (username: unknown, ack: Ack) => {
     if (typeof ack !== 'function') return;
     const me = accounts.of(socket);
     if (!me) return ack({ ok: false, error: 'Log in to invite friends.' });
@@ -843,56 +927,59 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('player:rename', handle(socket, (r, p, name) => r.renamePlayer(p, name)));
-  socket.on('host:claim', handle(socket, (r, p) => r.claimHost(p)));
-  socket.on('bot:add', handle(socket, (r, p, skill) => botsFor(r).add(p, skill)));
-  socket.on('bot:skill', handle(socket, (r, p, id, skill) => botsFor(r).setSkill(p, id, skill)));
-  socket.on('bot:remove', handle(socket, (r, p, id) => botsFor(r).remove(p, id)));
-  socket.on('settings:update', handle(socket, (r, p, patch) => r.updateSettings(p, patch ?? {})));
-  socket.on('team:create', handle(socket, (r, p, name) => r.createTeam(p, name)));
-  socket.on('team:rename', handle(socket, (r, p, teamId, name) => r.renameTeam(p, teamId, name)));
-  socket.on('team:remove', handle(socket, (r, p, teamId) => r.removeTeam(p, teamId)));
-  socket.on('team:join', handle(socket, (r, p, teamId) => r.joinTeam(p, teamId)));
-  socket.on('team:captain', handle(socket, (r, p, target) => r.makeCaptain(p, target)));
-  socket.on('team:move', handle(socket, (r, p, playerId, teamId) => r.movePlayer(p, String(playerId), teamId ? String(teamId) : null)));
-  socket.on('reader:set', handle(socket, (r, p, target) => r.setReader(p, target ?? null)));
-  socket.on('admin:host', handle(socket, (r, p, target) => r.adminSetHost(p, String(target))));
-  socket.on('admin:reader', handle(socket, (r, p, target) => r.adminSetReader(p, target ? String(target) : null)));
-  socket.on('admin:peek', handle(socket, (r, p, on) => r.setPeek(p, !!on)));
-  socket.on('admin:freeze', handle(socket, (r, p, target, mode) => r.freeze(p, String(target), mode === 'always' || mode === 'tossup' ? mode : 'off')));
-  socket.on('admin:rename', handle(socket, (r, p, target, name) => r.adminRename(p, String(target), name)));
-  socket.on('admin:announce', handle(socket, (r, p, text) => r.announce(p, text)));
-  socket.on('admin:slow', handle(socket, (r, p, target, on) => r.setSlowed(p, String(target), !!on)));
-  socket.on('admin:whisper', handle(socket, (r, p, target, text) => r.whisper(p, String(target), text)));
-  socket.on('admin:shake', handle(socket, (r, p, target) => r.shake(p, target ? String(target) : null)));
-  socket.on('admin:forceBuzz', handle(socket, (r, p, target) => r.forceBuzz(p, String(target))));
-  socket.on('player:kick', handle(socket, (r, p, target, ban) => r.kick(p, String(target), !!ban)));
-  socket.on('player:mute', handle(socket, (r, p, target, muted) => r.mute(p, String(target), !!muted)));
-  socket.on('player:rebuzz', handle(socket, (r, p, target) => r.allowRebuzz(p, String(target))));
-  socket.on('game:start', handle(socket, (r, p) => r.start(p)));
-  socket.on('game:next', handle(socket, (r, p) => r.next(p)));
-  socket.on('game:end', handle(socket, (r, p) => r.end(p)));
-  socket.on('reader:skipUpcoming', handle(socket, (r, p, id) => r.skipUpcoming(p, String(id ?? ''))));
-  socket.on('game:pause', handle(socket, (r, p, paused) => r.setPaused(p, !!paused)));
-  socket.on('game:hold', handle(socket, (r, p, paused) => r.pauseGame(p, !!paused)));
-  socket.on('game:revealTo', handle(socket, (r, p, count) => r.revealTo(p, count)));
-  socket.on('buzz', handle(socket, (r, p, count) => r.buzz(p, count)));
-  socket.on('answer:typing', (text: string) => {
+  on('player:rename', handle(socket, (r, p, name) => { if (!renameLimit.allow(socket.id)) throw new ActionError(SLOW_DOWN); return r.renamePlayer(p, name); }));
+  on('host:claim', handle(socket, (r, p) => r.claimHost(p)));
+  on('bot:add', handle(socket, (r, p, skill) => botsFor(r).add(p, skill)));
+  on('bot:skill', handle(socket, (r, p, id, skill) => botsFor(r).setSkill(p, id, skill)));
+  on('bot:remove', handle(socket, (r, p, id) => botsFor(r).remove(p, id)));
+  on('settings:update', handle(socket, (r, p, patch) => r.updateSettings(p, patch ?? {})));
+  on('team:create', handle(socket, (r, p, name) => r.createTeam(p, name)));
+  on('team:rename', handle(socket, (r, p, teamId, name) => r.renameTeam(p, teamId, name)));
+  on('team:remove', handle(socket, (r, p, teamId) => r.removeTeam(p, teamId)));
+  on('team:join', handle(socket, (r, p, teamId) => r.joinTeam(p, teamId)));
+  on('team:captain', handle(socket, (r, p, target) => r.makeCaptain(p, target)));
+  on('team:move', handle(socket, (r, p, playerId, teamId) => r.movePlayer(p, String(playerId), teamId ? String(teamId) : null)));
+  on('reader:set', handle(socket, (r, p, target) => r.setReader(p, target ?? null)));
+  on('admin:host', handle(socket, (r, p, target) => r.adminSetHost(p, String(target))));
+  on('admin:reader', handle(socket, (r, p, target) => r.adminSetReader(p, target ? String(target) : null)));
+  on('admin:peek', handle(socket, (r, p, on) => r.setPeek(p, !!on)));
+  on('admin:freeze', handle(socket, (r, p, target, mode) => r.freeze(p, String(target), mode === 'always' || mode === 'tossup' ? mode : 'off')));
+  on('admin:rename', handle(socket, (r, p, target, name) => r.adminRename(p, String(target), name)));
+  on('admin:announce', handle(socket, (r, p, text) => r.announce(p, text)));
+  on('admin:slow', handle(socket, (r, p, target, on) => r.setSlowed(p, String(target), !!on)));
+  on('admin:whisper', handle(socket, (r, p, target, text) => r.whisper(p, String(target), text)));
+  on('admin:shake', handle(socket, (r, p, target) => r.shake(p, target ? String(target) : null)));
+  on('admin:forceBuzz', handle(socket, (r, p, target) => r.forceBuzz(p, String(target))));
+  on('player:kick', handle(socket, (r, p, target, ban) => r.kick(p, String(target), !!ban)));
+  on('player:mute', handle(socket, (r, p, target, muted) => r.mute(p, String(target), !!muted)));
+  on('player:rebuzz', handle(socket, (r, p, target) => r.allowRebuzz(p, String(target))));
+  on('game:start', handle(socket, (r, p) => r.start(p)));
+  on('game:next', handle(socket, (r, p, step) => r.next(p, step)));
+  // The review list, for a player whose copy is out of date (broadcasts only carry it when it changes).
+  on('room:review', handle(socket, (r) => ({ review: r.s.review, reviewVersion: r.reviewVersion })));
+  on('game:end', handle(socket, (r, p) => r.end(p)));
+  on('reader:skipUpcoming', handle(socket, (r, p, id) => r.skipUpcoming(p, String(id ?? ''))));
+  on('game:pause', handle(socket, (r, p, paused) => r.setPaused(p, !!paused)));
+  on('game:hold', handle(socket, (r, p, paused) => r.pauseGame(p, !!paused)));
+  on('game:revealTo', handle(socket, (r, p, count) => r.revealTo(p, count)));
+  on('buzz', handle(socket, (r, p, count) => r.buzz(p, count)));
+  on('answer:typing', (text: unknown) => {
+    if (typeof text !== 'string') return;
     const { code, playerId } = socket.data as SocketData;
     if (code && playerId) store.get(code)?.typing(playerId, text);
   });
-  socket.on('answer:submit', handle(socket, (r, p, text) => r.submitAnswer(p, text)));
-  socket.on('bonus:submit', handle(socket, (r, p, text) => r.bonusSubmit(p, text)));
-  socket.on('reader:rule', handle(socket, (r, p, verdict) => r.rule(p, verdict)));
-  socket.on('chat', handle(socket, (r, p, text, scope) => r.chat(p, text, scope === 'team' ? 'team' : 'all')));
-  socket.on('protest', handle(socket, (r, p, rulingId, note) => r.protest(p, rulingId, note)));
-  socket.on('protest:resolve', handle(socket, (r, p, id, accept) => r.resolveProtest(p, id, !!accept)));
-  socket.on('ruling:override', handle(socket, (r, p, rulingId) => r.override(p, rulingId)));
-  socket.on('score:adjust', handle(socket, (r, p, target, delta) => r.adjust(p, target, delta)));
-  socket.on('packet:upload', handle(socket, (r, p, packet) => r.upload(p, packet)));
-  socket.on('vote', handle(socket, (r, p, category) => r.castVote(p, String(category ?? ''))));
+  on('answer:submit', handle(socket, (r, p, text) => r.submitAnswer(p, text)));
+  on('bonus:submit', handle(socket, (r, p, text) => r.bonusSubmit(p, text)));
+  on('reader:rule', handle(socket, (r, p, verdict) => r.rule(p, verdict)));
+  on('chat', handle(socket, (r, p, text, scope) => { if (!chatLimit.allow(socket.id)) throw new ActionError(SLOW_DOWN); return r.chat(p, text, scope === 'team' ? 'team' : 'all'); }));
+  on('protest', handle(socket, (r, p, rulingId, note) => r.protest(p, rulingId, note)));
+  on('protest:resolve', handle(socket, (r, p, id, accept) => r.resolveProtest(p, id, !!accept)));
+  on('ruling:override', handle(socket, (r, p, rulingId) => r.override(p, rulingId)));
+  on('score:adjust', handle(socket, (r, p, target, delta) => r.adjust(p, target, delta)));
+  on('packet:upload', handle(socket, (r, p, packet) => r.upload(p, packet)));
+  on('vote', handle(socket, (r, p, category) => r.castVote(p, String(category ?? ''))));
 
-  socket.on('disconnect', () => {
+  on('disconnect', () => {
     const { code, playerId } = socket.data as SocketData;
     if (!code || !playerId) return;
     // A player may have several tabs; only mark offline when their last socket leaves.

@@ -1,5 +1,5 @@
 import {
-  CATEGORIES, DEFAULT_SETTINGS, SPECTATOR, SURVIVAL_LIVES, VOTE_SECONDS, buzzWindowSeconds, pingQuality,
+  CATEGORIES, DEFAULT_SETTINGS, SPECTATOR, SURVIVAL_LIVES, VOTE_SECONDS, buzzWindowSeconds, pingQuality, stepKey,
   type AnswerKey, type BotSkill, type BuzzKind, type BuzzMarker, type ChatMessage, type Highlight, type Phase, type PlayerStats, type Protest, type PublicState, type ReviewItem,
   type Filters, type Ruling, type ScorePoint, type Settings, type Verdict,
 } from '../../shared/types';
@@ -238,6 +238,10 @@ const clamp = (v: unknown, lo: number, hi: number, dflt: number) => {
 
 /** Built-in questions: the original sample packet plus the Trivio catalog. Works offline. */
 const sampleProvider = new LocalProvider([...SAMPLE_TOSSUPS, ...CATALOG_TOSSUPS], [...SAMPLE_BONUSES, ...CATALOG_BONUSES]);
+/** Ids of the built-in questions, so a question's report names the right source whichever provider served it. */
+const BUILT_IN_IDS = new Set([...SAMPLE_TOSSUPS, ...CATALOG_TOSSUPS].map((q) => q.id));
+/** After QBReader fails, a room plays built-in questions this long before asking QBReader again. */
+const QBREADER_RETRY_MS = 2 * 60_000;
 /** Lightning round: short one-line prompts, no bonuses. */
 const lightningProvider = new LocalProvider(LIGHTNING, []);
 
@@ -303,6 +307,8 @@ export class Room {
   private loadGen = 0;
   private qbreader: QuestionProvider;
   private uploadProvider: QuestionProvider | null = null;
+  /** QBReader failed: until this time the room plays built-in questions instead of waiting on it again. */
+  private qbreaderDownUntil = 0;
   /** The next few tossups, fetched ahead so the reader can look through them and skip any. */
   private upcoming: Tossup[] = [];
   private fillingQueue = false;
@@ -385,8 +391,37 @@ export class Room {
     if (src === 'sample') return new TopicMix(sampleProvider, sampleProvider, false);
     if (src === 'lightning') return new TopicMix(lightningProvider, lightningProvider, false);
     if (src === 'upload') { const up = this.uploadProvider ?? sampleProvider; return new TopicMix(up, up, false); }
+    if (Date.now() < this.qbreaderDownUntil) return new TopicMix(sampleProvider, sampleProvider, false);
     // Topics QBReader doesn't have use the built-in questions.
     return new TopicMix(this.qbreader, sampleProvider, true);
+  }
+
+  /**
+   * The next question from the room's source. If QBReader can't be reached, the game carries on with the built-in
+   * questions (QBReader is tried again after QBREADER_RETRY_MS), loosening filters the built-in set has nothing for.
+   */
+  private async fetchQuestion<K extends 'nextTossup' | 'nextBonus'>(kind: K, filters: Filters, seen: Set<string>): Promise<Awaited<ReturnType<QuestionProvider[K]>>> {
+    type Q = Awaited<ReturnType<QuestionProvider[K]>>;
+    const canFallBack = this.s.settings.source === 'qbreader' && !this.s.daily && !this.s.survival;
+    // Built-in questions, loosening filters (difficulty, subcategory) the built-in set may have nothing for.
+    const builtIn = async (): Promise<Q> => {
+      const local = new TopicMix(sampleProvider, sampleProvider, false);
+      const loose: Filters = { categories: filters.categories, subcategories: [], topics: filters.topics, difficulties: [] };
+      for (const f of [filters, loose]) {
+        const q = await local[kind](f, seen);
+        if (q) return q as Q;
+      }
+      return null as Q;
+    };
+    if (canFallBack && Date.now() < this.qbreaderDownUntil) return builtIn();
+    try {
+      return await this.provider()[kind](filters, seen) as Q;
+    } catch (e) {
+      if (!canFallBack) throw e;
+      this.qbreaderDownUntil = Date.now() + QBREADER_RETRY_MS;
+      this.system('QBReader isn’t answering, so questions come from Trivio’s built-in set for now.');
+      return builtIn();
+    }
   }
 
   private setTimer(name: string, ms: number, fn: () => void) {
@@ -475,10 +510,22 @@ export class Room {
     } else this.io.emitTo(to, 'chat', msg);
   }
 
+  /**
+   * The review list (every finished question, in full) is most of a late-game update, and it only changes when a
+   * tossup ends or a ruling on one changes. Broadcasts carry it only when it changed (`reviewVersion` counts the
+   * changes); players keep their copy and ask with `room:review` if theirs is out of date (say, after joining).
+   */
+  private reviewJson = '[]';
+  reviewVersion = Math.floor(Math.random() * 1e9); // random start: a copy from before a restart never looks current
+
   broadcast() {
     this.s.lastActive = Date.now();
     const shared = this.sharedSnapshot();
-    this.io.emitEach('state', (viewer) => this.snapshot(viewer, shared));
+    const review = JSON.stringify(this.s.review);
+    const changed = review !== this.reviewJson;
+    if (changed) { this.reviewJson = review; this.reviewVersion++; }
+    // The big screen always gets it: it has no way to ask.
+    this.io.emitEach('state', (viewer) => this.snapshot(viewer, shared, !changed && viewer !== SPECTATOR));
   }
 
   // ---------- membership ----------
@@ -1288,7 +1335,14 @@ export class Room {
     if (records.length) this.io.gameOver(records);
   }
 
-  next(by: string) {
+  /** This moment's step, as `stepKey` names it for Next / Skip presses. */
+  private step() {
+    return stepKey(this.s.phase, this.s.tossup?.num ?? 0, this.s.bonus?.num ?? 0, !!this.s.bonus?.done, !!this.s.vote);
+  }
+
+  /** `step`: the step the press was meant for (`stepKey`). One that is already over is ignored. */
+  next(by: string, step?: unknown) {
+    if (typeof step === 'string' && step !== this.step()) return;
     this.clearTimer('readerWait');
     const admin = !!this.player(by)?.admin;
     if (!this.canDirect(by) && !admin) fail('The reader decides when to move on.');
@@ -1341,11 +1395,11 @@ export class Room {
     let q: Tossup | null = voted ? null : this.upcoming.shift() ?? null;
     try {
       // The voted topic narrows the room's filters for this one tossup; if it has nothing left, fall back to the filters.
-      if (voted) q = await this.provider().nextTossup(this.onlyCategory(voted), this.s.seenTossups);
+      if (voted) q = await this.fetchQuestion('nextTossup', this.onlyCategory(voted), this.s.seenTossups);
       // The voted topic ran out of questions: end its run early and play from the room's filters.
       if (voted && !q && run) run.played = run.total;
       else if (run) run.played++;
-      q ??= await this.provider().nextTossup(this.s.settings.filters, this.s.seenTossups);
+      q ??= await this.fetchQuestion('nextTossup', this.s.settings.filters, this.s.seenTossups);
     } catch (e: any) {
       if (gen !== this.loadGen) return;
       this.s.message = `${e?.message ?? e}. Try again, or switch the question source to Built-in questions.`;
@@ -1373,7 +1427,7 @@ export class Room {
     const { words, powerIndex } = parseTossupText(q.question);
     this.s.tossup = {
       num: ++this.s.tossupNum, q, words, powerIndex, revealed: 0, revealTimes: [], locked: new Set(), markers: [],
-      paused: false, ended: false, bonusTeam: null, source: this.s.daily ? 'daily' : this.s.settings.source,
+      paused: false, ended: false, bonusTeam: null, source: this.s.daily ? 'daily' : BUILT_IN_IDS.has(q.id) && this.s.settings.source === 'qbreader' ? 'sample' : this.s.settings.source,
       ...(this.rollBounty(this.s.tossupNum) ? { bounty: true } : {}), // tossupNum is this tossup's number by now
     };
     this.s.phase = 'reading';
@@ -1537,7 +1591,7 @@ export class Room {
   }
 
   typing(by: string, text: string) {
-    const clean = String(text ?? '').slice(0, 200);
+    const clean = (typeof text === 'string' ? text : '').slice(0, 200);
     const b = this.s.buzz;
     if (b && b.playerId === by && !b.awaiting) {
       b.typing = clean;
@@ -1764,7 +1818,7 @@ export class Room {
     this.broadcast();
     let q: Bonus | null = null;
     try {
-      q = await this.provider().nextBonus(this.s.settings.filters, this.s.seenBonuses);
+      q = await this.fetchQuestion('nextBonus', this.s.settings.filters, this.s.seenBonuses);
     } catch (e: any) {
       if (gen !== this.loadGen) return;
       this.s.message = `Could not load a bonus (${e?.message ?? e}). Moving on.`;
@@ -2134,7 +2188,8 @@ export class Room {
     this.system('The server restarted. The host or reader can press Resume to carry on.');
   }
 
-  snapshot(viewer: string | null, shared = this.sharedSnapshot()): PublicState {
+  /** `withoutReview`: leave out the review list (a broadcast where it didn't change; see `broadcast`). */
+  snapshot(viewer: string | null, shared = this.sharedSnapshot(), withoutReview = false): PublicState {
     const s = this.s;
     const isReader = !!viewer && viewer === s.readerId;
     const visible = viewer ? this.textVisibleTo(viewer) : false;
@@ -2213,7 +2268,9 @@ export class Room {
       teams: shared.teams,
       rulings: s.rulings.slice(-60),
       protests: s.protests.filter((p) => !p.resolved),
-      review: s.review,
+      // Left out (undefined, so it isn't sent) when unchanged; the client keeps the copy it has.
+      review: withoutReview ? undefined as unknown as ReviewItem[] : s.review,
+      reviewVersion: this.reviewVersion,
       reported: viewer ? s.reported?.[viewer] ?? [] : [],
       tossupsRead: s.heard.length,
       uploadedCount: s.upload ? { tossups: s.upload.tossups.length, bonuses: s.upload.bonuses.length } : null,

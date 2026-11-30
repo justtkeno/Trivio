@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Room, TIMING, type RoomIO } from '../src/server/rooms/room';
+import { stepKey } from '../src/shared/types';
 import type { QuestionProvider, Tossup, Bonus } from '../src/server/questions/types';
 
 // 10 words, power mark after word 4.
@@ -230,6 +231,43 @@ describe('tossup flow', () => {
     await flush();
     expect(room.s.seenTossups.size).toBe(2);
     expect(room.s.tossup!.num).toBe(2);
+  });
+
+  it('ignores a second Next that arrives after the next tossup started, instead of skipping it', async () => {
+    const { room, ids } = await setup();
+    await readTo(room, 10);
+    await vi.advanceTimersByTimeAsync(room.s.settings.deadSeconds * 1000 + 10);
+    expect(room.s.phase).toBe('tossupEnd');
+    const step = stepKey(room.s.phase, room.s.tossup!.num, 0, false, false);
+    room.next(ids[0], step);
+    await flush(); // tossup 2 is loaded and reading by the time the double tap lands
+    expect(room.s.phase).toBe('reading');
+    room.next(ids[0], step);
+    expect(room.s.phase).toBe('reading');
+    expect(room.s.tossup!.num).toBe(2);
+    expect(room.s.tossup!.ended).toBe(false);
+    // A Skip meant for tossup 2 still skips it.
+    room.next(ids[0], stepKey('reading', 2, 0, false, false));
+    expect(room.s.phase).toBe('tossupEnd');
+  });
+
+  it('ignores a stale Skip for a bonus once the bonus is over', async () => {
+    const { room, ids } = await setup(['Ann', 'Bob', 'Cy', 'Di'], 'teams');
+    room.updateSettings(ids[0], { bonuses: true });
+    await readTo(room, 3);
+    const a = room.s.teams[0].playerIds[0];
+    room.buzz(a, 3);
+    await vi.advanceTimersByTimeAsync(TIMING.graceMs + 1);
+    room.submitAnswer(a, 'mitochondria');
+    room.next(ids[0]);
+    await flush();
+    expect(room.s.phase).toBe('bonus');
+    const open = stepKey('bonus', room.s.tossup!.num, room.s.bonus!.num, false, false);
+    room.next(ids[0], open); // skip the bonus
+    await flush();
+    expect(room.s.tossup!.num).toBe(2);
+    room.next(ids[0], open); // the same Skip again: tossup 2 keeps reading
+    expect(room.s.phase).toBe('reading');
   });
 });
 
@@ -888,5 +926,59 @@ describe('kicking', () => {
     room.kick(ann, bob);
     expect(order.slice(0, 2)).toEqual(['to:kicked', `remove:${bob}`]);
     expect(order.indexOf('each:state')).toBeGreaterThan(1);
+  });
+});
+
+describe('QBReader outage', () => {
+  it('plays built-in questions when QBReader cannot be reached, and says so once', async () => {
+    let calls = 0;
+    const down: QuestionProvider = {
+      nextTossup: async () => { calls++; throw new Error('Could not reach QBReader: fetch failed'); },
+      nextBonus: async () => { calls++; throw new Error('Could not reach QBReader: fetch failed'); },
+    };
+    const room = new Room('DOWN', io, { qbreader: down });
+    const host = room.join('Ann').playerId;
+    room.updateSettings(host, { source: 'qbreader', wpm: 600, filters: { categories: [], subcategories: [], topics: [], difficulties: [7] } });
+    room.start(host);
+    await flush();
+    expect(room.s.phase).toBe('reading');
+    expect(room.s.message).toBeNull();
+    expect(room.s.tossup!.source).toBe('sample'); // a report names the right source
+    room.next(host); // skip
+    room.next(host); // and load another: QBReader isn't asked again during the retry window
+    await flush();
+    expect(room.s.tossup!.num).toBe(2);
+    expect(calls).toBe(1);
+    expect(room.s.chat.filter((m) => m.system && /QBReader isn’t answering/.test(m.text))).toHaveLength(1);
+  });
+});
+
+describe('review list in broadcasts', () => {
+  it('is sent when it changes and left out otherwise, with a version to check against', async () => {
+    const sent: { review?: unknown[]; reviewVersion?: number }[] = [];
+    const spy: RoomIO = { emitEach: (ev, payload) => { if (ev === 'state') sent.push(payload('viewer') as any); }, emitTo: () => {} };
+    const room = new Room('REVW', spy, { qbreader: fakeProvider() });
+    const host = room.join('Ann').playerId;
+    room.updateSettings(host, { wpm: 600 });
+    room.start(host);
+    await flush();
+    const mark = sent.length;
+    await readTo(room, 5); // ticks only
+    room.buzz(host, 5);
+    await vi.advanceTimersByTimeAsync(TIMING.graceMs + 1);
+    const during = sent.slice(mark);
+    expect(during.length).toBeGreaterThan(0);
+    expect(during.every((s) => s.review === undefined)).toBe(true); // nothing finished yet: no list resent
+    const v = during.at(-1)!.reviewVersion;
+    room.submitAnswer(host, 'mitochondria'); // the tossup ends: the list changes
+    const end = sent.at(-1)!;
+    expect(end.review).toHaveLength(1);
+    expect(end.reviewVersion).not.toBe(v);
+    room.chat(host, 'hi', 'all');
+    room.broadcast();
+    expect(sent.at(-1)!.review).toBeUndefined();
+    expect(sent.at(-1)!.reviewVersion).toBe(end.reviewVersion);
+    // Direct snapshots (a joiner's first look, the big screen) always have it.
+    expect(room.snapshot(host).review).toHaveLength(1);
   });
 });
