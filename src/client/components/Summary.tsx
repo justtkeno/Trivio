@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import type { PublicState } from '../../shared/types';
 import { ScoreGraph } from './ScoreGraph';
-import { shareRecap } from '../recap';
 import { act, fmtPct, playingTeams, roles } from './util';
 import { useAccount, useXpNews } from '../account';
 import { fmtMultiplier } from '../../shared/levels';
@@ -108,7 +107,7 @@ export function Summary({ s }: { s: PublicState }) {
 
       <div className="row gap summary-actions">
         {r.isController && !s.survival && <button className="btn primary big" onClick={() => act('game:start')}>New game</button>}
-        {!s.survival && !s.daily && <button className="btn big" onClick={() => void shareRecap(s)}>Share recap</button>}
+        {!s.survival && !s.daily && <button className="btn big" onClick={() => void import('../recap').then((m) => m.shareRecap(s))}>Share recap</button>}
       </div>
     </div>
   );

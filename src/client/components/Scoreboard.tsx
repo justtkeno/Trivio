@@ -7,7 +7,8 @@ import { act, colorFor, fmtPct, roles } from './util';
 import { TitleTag, Verified } from './Account';
 import { Icon } from './Icon';
 
-const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const reducedQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+const reduceMotion = () => !!reducedQuery?.matches;
 
 /** A number that counts to its new value and floats a "+15" / "−5" label when it changes. */
 export function AnimatedScore({ value, className = '' }: { value: number; className?: string }) {

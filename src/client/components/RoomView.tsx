@@ -5,7 +5,7 @@ import type { ChatMessage, PublicState } from '../../shared/types';
 import { SettingsMenu } from './AppSettings';
 import { prefs } from '../socket';
 
-import { SiteAdminPanel } from './SiteAdmin';
+import { SiteAdminPanel, Tutorial } from '../lazy';
 import { Announcement } from './Announcement';
 import { PlayersPanel } from './PlayersPanel';
 import { Chat } from './Chat';
@@ -27,7 +27,6 @@ import { SendFeedback } from './SendFeedback';
 import { PingChip } from './Ping';
 import { usePing } from '../ping';
 import { Icon } from './Icon';
-import { Tutorial } from './Tutorial';
 
 interface Props {
   state: PublicState; chat: ChatMessage[]; connected: boolean;

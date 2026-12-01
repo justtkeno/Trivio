@@ -6,12 +6,8 @@ import { ConfirmEmail, ResetPassword } from './components/Account';
 import { InviteBanner } from './components/Friends';
 import { Announcement } from './components/Announcement';
 import { WakeScreen } from './components/WakeScreen';
-import { Privacy } from './components/Privacy';
-import { Leaderboards } from './components/Leaderboards';
-import { Help } from './components/Help';
-import { Profile } from './components/Profile';
 import { RoomView } from './components/RoomView';
-import { Spectate } from './components/Spectate';
+import { Help, Leaderboards, Privacy, Profile, Spectate, prefetchCommon } from './lazy';
 import { randomName } from './names';
 import { dailyKey } from './daily';
 import { call, prefs, socket } from './socket';
@@ -23,6 +19,7 @@ const watchCode = () => location.pathname.match(/^\/watch\/([A-Za-z]{4,8})/)?.[1
 const profileName = () => location.pathname.match(/^\/u\/([A-Za-z0-9_]{1,20})\/?$/)?.[1] ?? null;
 
 export function App() {
+  useEffect(prefetchCommon, []);
   return <><Page /><WakeScreen /></>;
 }
 

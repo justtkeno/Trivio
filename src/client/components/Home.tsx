@@ -14,7 +14,7 @@ import { Icon, type IconName } from './Icon';
 import { Info } from './Info';
 import { PhoneTabs } from './PhoneTabs';
 import { SharedPresetCard, sharedPresetFromUrl } from './Presets';
-import { Tutorial } from './Tutorial';
+import { Tutorial } from '../lazy';
 import { SendFeedback } from './SendFeedback';
 import { PracticeSettings, practiceSummary, usePractice } from './PracticeSettings';
 

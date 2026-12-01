@@ -67,4 +67,6 @@ export function vibrate(pattern: number | number[]) {
   try { navigator.vibrate?.(pattern); } catch { /* not supported */ }
 }
 
-export const isTouch = () => typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches;
+// One live query, read on every render (making a new one each time showed up while words were being read).
+const coarse = typeof window !== 'undefined' ? window.matchMedia?.('(pointer: coarse)') : undefined;
+export const isTouch = () => !!coarse?.matches;

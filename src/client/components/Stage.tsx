@@ -195,9 +195,10 @@ export function QuestionSkeleton() {
 function ReadLine({ read, total, power }: { read: number; total: number; power?: number | null }) {
   if (!total) return null;
   const pct = (n: number) => `${Math.min(100, (n / total) * 100)}%`;
+  // Scaled, not resized: a width change re-lays out the whole page on every frame of the transition.
   return (
     <div className="read-line" aria-hidden="true">
-      <div className="read-fill" style={{ width: pct(read) }} />
+      <div className="read-fill" style={{ transform: `scaleX(${Math.min(1, read / total)})` }} />
       {power != null && power > 0 && <span className="read-power" style={{ left: pct(power) }} />}
     </div>
   );
@@ -222,7 +223,7 @@ function Countdown({ deadline, total, ticks, frozen }: { deadline: number | null
   const level = frac > 0.5 ? 'ok' : frac > 0.25 ? 'mid' : 'low';
   return (
     <div className={`countdown cd-${level}`} aria-label={`${secs} seconds left`}>
-      <div className="cd-track"><div className="bar" style={{ width: `${frac * 100}%` }} /></div>
+      <div className="cd-track"><div className="bar" style={{ transform: `scaleX(${frac})` }} /></div>
       <span>{(left / 1000).toFixed(1)}s</span>
     </div>
   );
@@ -241,7 +242,7 @@ export function BuzzMap({ buzzes, totalWords, powerIndex, revealed, order }: {
     <div className="buzzmap" role="img" aria-label={`Buzzes: ${buzzes.map((b) => `${b.playerName} at word ${b.wordIndex} of ${totalWords}`).join(', ') || 'none'}`}>
       <div className="bm-track">
         {powerIndex !== undefined && powerIndex !== null && <div className="bm-power" style={{ width: pct(powerIndex) }} />}
-        {revealed !== undefined && <div className="bm-read" style={{ width: pct(revealed) }} />}
+        {revealed !== undefined && <div className="bm-read" style={{ transform: `scaleX(${Math.min(1, revealed / totalWords)})` }} />}
         {buzzes.map((b, i) => (
           <div key={i} className={`bm-pin r-${b.result}`} style={{ left: pct(b.wordIndex), ['--pc' as string]: colorFor(b.playerId, order) }} title={`${b.playerName}: ${b.given || '…'} (${resultLabel[b.result]})`}>
             <span className="bm-dot" />
@@ -260,9 +261,47 @@ export function TossupCard({ s }: { s: PublicState }) {
   const t = s.tossup!;
   const ended = s.phase === 'tossupEnd' || s.phase === 'gameOver';
   const teleprompter = r.isReader && !ended && t.words;
-  const bottomRef = useRef<HTMLSpanElement>(null);
+  // The newest word read: the end of the text, or the reader's cursor. A state, not a ref, so the observer below
+  // moves with it (the text can be hidden and shown again).
+  const [newest, setNewest] = useState<HTMLSpanElement | null>(null);
+  const follow = !ended;
 
-  useEffect(() => { bottomRef.current?.scrollIntoView({ block: 'nearest' }); }, [t.revealed.length]);
+  // Keep the newest word in view while the question is read. Asking where it is after every word forced an extra
+  // layout of the page each time (it showed on slow phones), so the browser reports instead whether it is on screen,
+  // inside the card (which scrolls on its own on phones held sideways) and above a pinned BUZZ button, and the
+  // text only scrolls when it isn't.
+  const newestVisible = useRef(true);
+  const lastWord = useRef(0);
+  const reveal = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    const el = newest;
+    if (!el || !follow || typeof IntersectionObserver === 'undefined') return;
+    // Phones held upright pin BUZZ over the bottom of the screen: words under it don't count as seen.
+    const buzzer = document.querySelector<HTMLElement>('.actionbar .buzzer');
+    const covered = buzzer && getComputedStyle(buzzer).position === 'fixed' ? Math.max(0, window.innerHeight - buzzer.getBoundingClientRect().top) : 0;
+    // Above a pinned BUZZ the page itself scrolls, by just enough to lift the line clear of it. Otherwise the
+    // browser picks the scroller (the page, or the card on phones held sideways).
+    const show = (bottom: number) => {
+      if (covered) window.scrollBy({ top: bottom - (window.innerHeight - covered - 8) });
+      else el.scrollIntoView({ block: 'nearest' });
+    };
+    reveal.current = () => show(el.getBoundingClientRect().bottom);
+    // The marker reaches the bottom of its line (see .read-end), so all of it on screen means the whole line is.
+    const io = new IntersectionObserver(([e]) => {
+      newestVisible.current = e.isIntersecting && e.intersectionRatio > 0.99;
+      // A word just pushed the text past the edge: follow it now rather than at the next word.
+      if (!newestVisible.current && Date.now() - lastWord.current < 800) show(e.boundingClientRect.bottom);
+    }, { rootMargin: `0px 0px ${-covered}px 0px`, threshold: 1 });
+    io.observe(el);
+    return () => { io.disconnect(); reveal.current = null; };
+  }, [newest, follow, s.phase]);
+  useEffect(() => {
+    lastWord.current = Date.now();
+    if (!follow) return;
+    // Scrolled away (or no observer in this browser): bring it back, as every new word always has.
+    if (typeof IntersectionObserver === 'undefined') newest?.scrollIntoView({ block: 'nearest' });
+    else if (!newestVisible.current) reveal.current?.();
+  }, [t.revealed.length]);
 
   const markersAt = (i: number) => t.buzzes.filter((b) => b.wordIndex === i);
   const words = ended || teleprompter ? t.words ?? t.revealed : t.revealed;
@@ -284,7 +323,7 @@ export function TossupCard({ s }: { s: PublicState }) {
         <div className="listen">
           <div className="listen-icon"><Icon name="mic" /></div>
           <p>Listen to the reader{s.readerId ? ` (${s.players.find((p) => p.id === s.readerId)?.name})` : ''}. Buzz when you know it.</p>
-          <div className="progress"><div style={{ width: `${(t.revealed.length / Math.max(1, t.totalWords)) * 100}%` }} /></div>
+          <div className="progress"><div style={{ transform: `scaleX(${Math.min(1, t.revealed.length / Math.max(1, t.totalWords))})` }} /></div>
           <BuzzMap buzzes={t.buzzes} totalWords={t.totalWords} revealed={t.revealed.length} order={s.players.map((p) => p.id)} />
         </div>
       ) : (
@@ -298,12 +337,13 @@ export function TossupCard({ s }: { s: PublicState }) {
                 {markersAt(i).map((m, j) => <Marker key={j} m={m} />)}
                 {(ended || teleprompter) && t.powerIndex === i && <span className="pmark">(*)</span>}
                 <span className={cls} onClick={teleprompter && !read ? () => act('game:revealTo', i + 1) : undefined} title={teleprompter && !read ? 'Jump the cursor here' : undefined}>{w}</span>{' '}
+                {teleprompter && i === t.revealed.length - 1 && <span className="read-end" ref={setNewest} />}
               </span>
             );
           })}
           {markersAt(words.length).map((m, j) => <Marker key={`e${j}`} m={m} />)}
           {!ended && !teleprompter && t.revealed.length < t.totalWords && <span className="caret" />}
-          <span ref={bottomRef} />
+          {!teleprompter && <span className="read-end" ref={setNewest} />}
         </p>
       )}
 
