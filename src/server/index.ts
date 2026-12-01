@@ -957,6 +957,7 @@ io.on('connection', (socket) => {
   on('player:mute', handle(socket, (r, p, target, muted) => r.mute(p, String(target), !!muted)));
   on('player:rebuzz', handle(socket, (r, p, target) => r.allowRebuzz(p, String(target))));
   on('game:start', handle(socket, (r, p) => r.start(p)));
+  on('game:ready', handle(socket, (r, p, ready) => r.setReady(p, !!ready)));
   on('game:next', handle(socket, (r, p, step) => r.next(p, step)));
   // The review list, for a player whose copy is out of date (broadcasts only carry it when it changes).
   on('room:review', handle(socket, (r) => ({ review: r.s.review, reviewVersion: r.reviewVersion })));
