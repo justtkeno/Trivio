@@ -979,6 +979,8 @@ html.ios-app { --safe-top: calc(env(safe-area-inset-top, 0px) + 10px); }
 :root[data-text='l'] { --qscale: 1.22; }
 .leave-confirm { width: min(400px, 100%); display: flex; flex-direction: column; gap: .6rem; }
 .leave-confirm h2, .leave-confirm p { margin: 0; }
+.hand-off { display: flex; align-items: center; gap: .6rem; }
+.hand-off select { flex: 1; min-width: 0; }
 
 /* ---------- category colors ---------- */
 .cat-chip { --cl: 34%; --cbg: 95%; display: inline-flex; align-items: center; gap: .35rem; padding: .05rem .5rem .05rem .4rem; border-radius: 999px; background: hsl(var(--h) 70% var(--cbg)); color: hsl(var(--h) 55% var(--cl)); font-size: .82rem; font-weight: 600; line-height: 1.6; max-width: 100%; min-width: 0; }

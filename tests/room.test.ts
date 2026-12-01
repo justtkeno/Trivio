@@ -409,6 +409,23 @@ describe('players', () => {
   });
 });
 
+describe('handing over the host seat', () => {
+  it('lets the host pass the room to someone who is here, mid-game', async () => {
+    const { room, ids } = await setup(['Ann', 'Bob', 'Cy']);
+    expect(() => room.passHost(ids[1], ids[2])).toThrow(/Only the host/);
+    room.disconnect(ids[2]);
+    expect(() => room.passHost(ids[0], ids[2])).toThrow(/offline/);
+    room.passHost(ids[0], ids[1]);
+    expect(room.s.hostId).toBe(ids[1]);
+    expect(room.s.chat.at(-1)?.text).toMatch(/Ann made Bob the host/);
+    // The old host leaving afterwards doesn't hold the seat or take it back on return.
+    room.disconnect(ids[0]);
+    expect(room.s.seatHold?.host).toBeUndefined();
+    room.join('Ann', room.s.players.find((p) => p.id === ids[0])!.token);
+    expect(room.s.hostId).toBe(ids[1]);
+  });
+});
+
 describe('ready for another game', () => {
   it('shows who is ready after a game and clears it when the next one starts', async () => {
     const { room, ids } = await setup(['Ann', 'Bob', 'Cy']);

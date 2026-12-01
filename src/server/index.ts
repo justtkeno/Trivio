@@ -931,6 +931,7 @@ io.on('connection', (socket) => {
   });
 
   on('player:rename', handle(socket, (r, p, name) => { if (!renameLimit.allow(socket.id)) throw new ActionError(SLOW_DOWN); return r.renamePlayer(p, name); }));
+  on('host:pass', handle(socket, (r, p, target) => r.passHost(p, String(target))));
   on('host:claim', handle(socket, (r, p) => r.claimHost(p)));
   on('bot:add', handle(socket, (r, p, skill) => botsFor(r).add(p, skill)));
   on('bot:skill', handle(socket, (r, p, id, skill) => botsFor(r).setSkill(p, id, skill)));

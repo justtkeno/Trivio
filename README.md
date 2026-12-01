@@ -96,6 +96,7 @@ The host or reader can open **👥 Players** (top bar, or the ⋯ menu on a phon
 - **Kick** someone out of the room (they can rejoin with the link)
 - **Ban** someone: their seat and, if they're logged in, their account can't rejoin this room
 - **Let buzz again**: give a player (or team) back their buzz on the tossup being read, for example after a misclick
+- **Make host** (host only): hand the room to someone else, any time, for example before you leave. Leaving mid-game as the host also asks who should take over
 
 Everyone sees a note in chat when one of these happens. None of them are available in the daily challenge.
 

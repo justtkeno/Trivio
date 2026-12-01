@@ -640,6 +640,21 @@ export class Room {
     this.broadcast();
   }
 
+  /** The host hands the room to someone else (for example before they leave), at any point in the game. */
+  passHost(by: string, target: string) {
+    const me = this.mustPlayer(by);
+    if (this.s.hostId !== by) fail('Only the host can hand over the room.');
+    if (this.s.daily || this.s.survival) fail('There’s nobody to hand this room to.');
+    const p = this.player(target) ?? fail('That player isn’t in this room.');
+    if (p.id === by) return;
+    if (p.bot) fail('Bots can’t be the host.');
+    if (!p.online) fail(`${p.name} is offline right now.`);
+    this.s.hostId = p.id;
+    if (this.s.seatHold?.host) delete this.s.seatHold.host;
+    this.system(`${me.name} made ${p.name} the host.`);
+    this.broadcast();
+  }
+
   /** Admin: seat anyone as reader, or free the seat (null), even mid-match. */
   adminSetReader(by: string, target: string | null) {
     const admin = this.mustAdmin(by);
