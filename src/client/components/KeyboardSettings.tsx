@@ -1,9 +1,13 @@
 import { useEffect, useState } from 'react';
-import { KEY_ACTIONS, keyLabel, resetKeyBindings, setKeyBinding, useKeyBindings, type KeyAction } from '../keys';
+import { KEY_ACTIONS, keyActionsFor, keyLabel, resetKeyBindings, setKeyBinding, useKeyBindings, type KeyAction } from '../keys';
+import { useAccount } from '../account';
 
 /** Settings → Keyboard shortcuts: every key the game listens to, and a way to change the main ones. */
 export function KeyboardSettings() {
   const keys = useKeyBindings();
+  // Admin-only shortcuts (Peek) show for site admins' accounts and nobody else.
+  const admin = !!useAccount().me?.admin;
+  const actions = keyActionsFor(admin);
   const [waiting, setWaiting] = useState<KeyAction | null>(null);
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
 
@@ -15,7 +19,7 @@ export function KeyboardSettings() {
       e.stopImmediatePropagation();
       if (e.code === 'Escape') { setWaiting(null); setNote(null); return; }
       if (/^(Shift|Control|Alt|Meta)/.test(e.code)) return; // wait for the real key
-      const r = setKeyBinding(waiting, e.code);
+      const r = setKeyBinding(waiting, e.code, admin);
       const label = KEY_ACTIONS.find((a) => a.id === waiting)!.label;
       if (!r.ok) { setNote({ text: r.error, bad: true }); return; }
       setWaiting(null);
@@ -23,14 +27,14 @@ export function KeyboardSettings() {
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [waiting]);
+  }, [waiting, admin]);
 
-  const changed = KEY_ACTIONS.some((a) => keys[a.id] !== a.def);
+  const changed = actions.some((a) => keys[a.id] !== a.def);
   return (
     <div className="as-body keys-body">
       <p className="muted small as-note">For playing on a computer. Saved on this device. Keys don’t work while you’re typing in a box.</p>
       <ul className="key-list">
-        {KEY_ACTIONS.map((a) => (
+        {actions.map((a) => (
           <li key={a.id}>
             <span className="key-what"><b>{a.label}</b><small>{a.hint}</small></span>
             <button type="button" className={`btn small key-btn ${waiting === a.id ? 'waiting' : ''}`} aria-label={`${a.label}: ${keyLabel(keys[a.id])}. Change`}

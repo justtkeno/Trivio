@@ -3,9 +3,9 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ChatMessage, PublicState } from '../../shared/types';
 import { SettingsMenu } from './AppSettings';
-import { prefs } from '../socket';
+import { call, prefs } from '../socket';
 
-import { SiteAdminPanel } from './SiteAdmin';
+import { SiteAdminPanel, Tutorial } from '../lazy';
 import { Announcement } from './Announcement';
 import { PlayersPanel } from './PlayersPanel';
 import { Chat } from './Chat';
@@ -23,11 +23,11 @@ import { SettingsPanel } from './SettingsPanel';
 import { Stage } from './Stage';
 import { Summary } from './Summary';
 import { act, playingTeams, roles, toast } from './util';
+import { keyLabel, useKeyBindings } from '../keys';
 import { SendFeedback } from './SendFeedback';
 import { PingChip } from './Ping';
 import { usePing } from '../ping';
 import { Icon } from './Icon';
-import { Tutorial } from './Tutorial';
 
 interface Props {
   state: PublicState; chat: ChatMessage[]; connected: boolean;
@@ -75,6 +75,7 @@ export function RoomView({ state: s, chat, connected, fresh, onRename, onLeave, 
   // Site admins can take the host seat in any room.
   const isAdmin = !!s.players.find((p) => p.id === s.you)?.admin;
   const canModerate = (r.isController || isAdmin) && !r.fixed;
+  usePeekKey(isAdmin, !!s.admin?.peek);
 
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>;
@@ -246,6 +247,28 @@ export function RoomView({ state: s, chat, connected, fresh, onRename, onLeave, 
       <FlashAnnouncer flash={flash} />
     </div>
   );
+}
+
+/**
+ * Site admins: the Peek shortcut (Settings → Keyboard shortcuts, ` by default) turns Peek on or off in any phase.
+ * Nothing is sent to anyone else and the note is a toast on this screen only, like the Admin panel's checkbox.
+ */
+function usePeekKey(isAdmin: boolean, peeking: boolean) {
+  const keys = useKeyBindings();
+  useEffect(() => {
+    if (!isAdmin) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== keys.peek || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      if ((e.target as HTMLElement).closest?.('input, textarea, select, [contenteditable]')) return;
+      e.preventDefault();
+      call('admin:peek', !peeking).then(
+        () => toast(peeking ? 'Peek off' : `Peek on: answers show under the question (${keyLabel(keys.peek)} to hide)`),
+        (err: Error) => toast(err.message),
+      );
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isAdmin, peeking, keys.peek]);
 }
 
 /** Keep the screen on while `on` (browsers that support it). Re-taken when the tab comes back, since hiding it drops the lock. */

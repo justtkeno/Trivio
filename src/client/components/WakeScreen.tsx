@@ -37,7 +37,7 @@ export function WakeScreen() {
         <div className="brand"><Logo /> Trivio</div>
         <h2>Waking up the server…</h2>
         <p className="muted">Trivio’s free server naps when nobody’s playing. It usually takes 30 to 60 seconds to wake up, then everything loads on its own.</p>
-        <div className="wake-bar"><div style={{ width: `${frac * 100}%` }} /></div>
+        <div className="wake-bar"><div style={{ transform: `scaleX(${frac})` }} /></div>
         <p className="muted small">{secs}s{elapsed > 90_000 ? ' · taking longer than usual. Check your connection, or try again in a minute.' : ''}</p>
       </div>
     </div>

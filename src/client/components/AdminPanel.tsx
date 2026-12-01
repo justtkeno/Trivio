@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { PublicState } from '../../shared/types';
 import { useAccount } from '../account';
 import { act, toast, useNow } from './util';
+import { keyLabel, useKeyBindings } from '../keys';
 import { Icon } from './Icon';
 
 // The parts of the admin panel that act on the room you're in. They live in tabs of SiteAdminPanel.
@@ -66,6 +67,7 @@ type Buzzer = 'on' | 'slow' | 'tossup' | 'always';
 /** The room half of the Troll tab: peek, messages, shakes, and messing with someone's buzzer. All secret. */
 export function RoomTroll({ s }: { s: PublicState }) {
   const [shout, setShout] = useState('');
+  const keys = useKeyBindings();
   const fixed = !!s.daily || !!s.survival;
   const people = s.players.filter((p) => !p.bot && p.id !== s.you);
   const live = !!s.tossup && s.phase === 'reading';
@@ -84,7 +86,7 @@ export function RoomTroll({ s }: { s: PublicState }) {
       <h3>In this room</h3>
       <label className="check">
         <input type="checkbox" checked={!!s.admin?.peek} onChange={(e) => act('admin:peek', e.target.checked)} />
-        <span><b>Peek at answers</b> <span className="muted small">The answer shows under the question while it’s read. Nobody else can tell.</span></span>
+        <span><b>Peek at answers</b> <span className="muted small">The answer shows under the question while it’s read. Nobody else can tell. Shortcut: <kbd>{keyLabel(keys.peek)}</kbd> (change it in Settings → Keyboard shortcuts).</span></span>
       </label>
       {fixed ? (
         <p className="muted small">The other tricks are off in the daily challenge and survival, which have to stay fair.</p>

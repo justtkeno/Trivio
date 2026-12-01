@@ -1,7 +1,7 @@
 // Trivio service worker: makes the app installable and quick to open.
 // Pages load network-first (so updates show up right away) with a cached copy as fallback.
 // Built assets are content-hashed, so they are cached forever. Live game traffic is never touched.
-const VERSION = 'trivio-v4';
+const VERSION = 'trivio-v5';
 // A sleeping free server can take a minute to answer. After this long, open the saved copy and let the app show a wake-up screen.
 const SLOW_MS = 3000;
 const SHELL = ['/', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
@@ -40,11 +40,12 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== location.origin) return;
   if (url.pathname.startsWith('/socket.io') || url.pathname.startsWith('/api') || url.pathname === '/healthz') return;
 
-  // Hashed build files never change: cache first.
+  // Hashed build files never change: cache first. Screens split out of the main script are fetched in the
+  // background after the page loads, so they end up here too and open offline. Never save a page as a file.
   if (url.pathname.startsWith('/assets/')) {
     event.respondWith(
       caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-        if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
+        if (res.ok && !(res.headers.get('content-type') || '').includes('text/html')) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
         return res;
       })),
     );

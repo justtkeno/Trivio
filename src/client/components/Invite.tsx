@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import QRCode from 'qrcode';
 import { toast } from './util';
 import { Icon } from './Icon';
 
@@ -21,8 +20,12 @@ export async function shareInvite(code: string) {
 export function InviteQR({ code, size }: { code: string; size: number }) {
   const [svg, setSvg] = useState('');
   useEffect(() => {
-    QRCode.toString(inviteUrl(code), { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#ffffff' } })
-      .then(setSvg, () => setSvg(''));
+    // The QR library is split out of the main script: it loads with the first code shown.
+    let live = true;
+    import('qrcode')
+      .then((q) => q.default.toString(inviteUrl(code), { type: 'svg', margin: 1, errorCorrectionLevel: 'M', color: { dark: '#000000', light: '#ffffff' } }))
+      .then((svg) => live && setSvg(svg), () => live && setSvg(''));
+    return () => { live = false; };
   }, [code]);
   return <div className="qr" style={{ width: size, height: size }} role="img" aria-label={`QR code for ${inviteUrl(code)}`} dangerouslySetInnerHTML={{ __html: svg }} />;
 }

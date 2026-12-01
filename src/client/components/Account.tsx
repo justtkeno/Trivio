@@ -6,7 +6,7 @@ import { confirmEmail, forgotPassword, login, resetPassword, signup, useAccount 
 import { useTheme } from '../App';
 import '../accounts.css';
 import { SettingsMenu } from './AppSettings';
-import { SiteAdminPanel } from './SiteAdmin';
+import { SiteAdminPanel } from '../lazy';
 import { Icon } from './Icon';
 
 /**

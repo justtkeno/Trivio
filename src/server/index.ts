@@ -209,6 +209,9 @@ if (existsSync(CLIENT_DIR)) {
       else if (path.includes('/assets/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
     },
   }));
+  // A build file that isn't here (one from before the last deploy) is a 404, not the app page: the page's lazy
+  // loader then knows to reload, and the service worker never saves a page under a script's name.
+  app.get('/assets/*', (_req, res) => res.status(404).end());
   app.get('*', (_req, res) => res.sendFile(join(CLIENT_DIR, 'index.html')));
 } else {
   app.get('/', (_req, res) => res.send('Client not built. Run "npm run dev" and open http://localhost:5173, or "npm start".'));
