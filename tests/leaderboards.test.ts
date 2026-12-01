@@ -69,6 +69,16 @@ describe('which games count', () => {
     expect(g.finish().ranked).toBeUndefined();
   });
 
+  it('an admin peeking still counts on the boards (the owner chose this)', async () => {
+    const g = await play((room, ann) => {
+      room.s.players.find((p) => p.id === ann)!.admin = true;
+      room.setPeek(ann, true); // on before the game
+    });
+    g.room.setPeek(g.ann, false);
+    g.room.setPeek(g.ann, true); // and switched on mid-game
+    expect(g.finish()).toMatchObject({ ranked: true, versus: true, won: true });
+  });
+
   it('starts fresh for the next game in the same room', async () => {
     const g = await play();
     g.room.adjust(g.ann, g.other, 5);

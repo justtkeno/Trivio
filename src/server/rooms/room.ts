@@ -752,7 +752,7 @@ export class Room {
   setPeek(by: string, on: boolean) {
     const me = this.mustAdmin(by);
     me.peek = on || undefined;
-    if (on && this.s.phase !== 'lobby') this.s.unranked = true; // seeing answers early: off the leaderboards, quietly
+    // The owner's call: games played with Peek still count on the leaderboards and in stats.
     this.broadcast();
   }
 
@@ -1096,7 +1096,7 @@ export class Room {
     this.s.paused = false;
     this.s.pausedAt = null;
     this.s.recorded = false;
-    this.s.unranked = this.s.players.some((p) => p.peek);
+    this.s.unranked = false;
     this.system('Game started. Good luck!');
     // Party mode: vote on the first topic before any question is read. The first tossup loads when the vote closes.
     this.s.tossup = null;
