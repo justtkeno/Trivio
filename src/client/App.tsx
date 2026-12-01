@@ -11,7 +11,7 @@ import { Help, Leaderboards, Privacy, Profile, Spectate, prefetchCommon } from '
 import { randomName } from './names';
 import { dailyKey } from './daily';
 import { call, prefs, socket } from './socket';
-import { play } from './sounds';
+import { play, warmAudio } from './sounds';
 import { toast } from './components/util';
 
 const codeFromPath = () => location.pathname.match(/^\/r\/([A-Za-z]{4,8})/)?.[1]?.toUpperCase() ?? null;
@@ -68,6 +68,7 @@ function Player() {
   }
 
   const create = useCallback(async (name: string, solo: boolean, preset?: PresetSettings) => {
+    warmAudio(); // still inside the tap: a solo game starts at once, and a bot may buzz before the next tap
     // Solo practice uses its own question choice (Practice settings on Home) over the host's usual rules.
     const settings = solo ? { ...prefs.settings(), ...prefs.practice() } : prefs.settings();
     const res = await call<{ code: string; playerId: string; token: string; chat: ChatMessage[] }>('room:create', { name, solo, settings });
@@ -166,6 +167,7 @@ function Player() {
 
   // Daily challenge: a fresh solo room, or back into today's if it was interrupted.
   const startDaily = useCallback(async (name: string) => {
+    warmAudio();
     const res = await call<{ resume?: string; code: string; playerId: string; token: string; chat: ChatMessage[] }>('daily:start', { name, key: dailyKey() });
     if (res.resume) return enter(res.resume, name);
     afterJoin(res, name);
@@ -173,6 +175,7 @@ function Player() {
 
   // Survival: a fresh solo run, or back into the one in progress.
   const startSurvival = useCallback(async (name: string) => {
+    warmAudio();
     const res = await call<{ resume?: string; code: string; playerId: string; token: string; chat: ChatMessage[] }>('survival:start', { name, key: dailyKey() });
     if (res.resume) return enter(res.resume, name);
     afterJoin(res, name);

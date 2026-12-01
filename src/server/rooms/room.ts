@@ -1445,26 +1445,43 @@ export class Room {
 
   // ---------- the reader's look-ahead queue ----------
 
-  private wantsQueue() { return this.readerOnline(); }
+  private wantsQueue() { return this.readerOnline() || this.prefetchesNext(); }
+  /** The reader previews the next few; otherwise one is kept ready. */
+  private queueTarget() { return this.readerOnline() ? TIMING.lookahead : 1; }
 
-  /** Fetch tossups until the reader can see the next few. Queued questions count as seen, so they never repeat. */
+  /**
+   * Without a reader, a game on QBReader still keeps the next tossup ready while this one is read, so Next starts it
+   * at once instead of waiting on QBReader (often most of a second from the server). Not before the game starts
+   * (settings are still changing), not for the last tossup, not with topic votes (the vote picks the next one),
+   * and never in the daily challenge or survival, which pick their own questions. Built-in and uploaded questions
+   * are on hand already.
+   */
+  private prefetchesNext() {
+    const s = this.s;
+    if (s.settings.source !== 'qbreader' || s.daily || s.survival || s.settings.topicVote) return false;
+    if (s.phase === 'lobby' || s.phase === 'gameOver') return false;
+    if (s.settings.gameLength > 0 && s.tossupNum >= s.settings.gameLength) return false;
+    return Date.now() >= this.qbreaderDownUntil;
+  }
+
+  /** Fetch tossups until the queue is full. Queued questions count as seen, so they never repeat. */
   private async fillQueue() {
     if (this.fillingQueue || !this.wantsQueue()) return;
     this.fillingQueue = true;
     const gen = this.queueGen;
     try {
-      while (this.upcoming.length < TIMING.lookahead && this.wantsQueue() && gen === this.queueGen) {
+      while (this.upcoming.length < this.queueTarget() && this.wantsQueue() && gen === this.queueGen) {
         const q = await this.provider().nextTossup(this.s.settings.filters, this.s.seenTossups);
         if (!q || gen !== this.queueGen) break;
         this.s.seenTossups.add(q.id);
         this.upcoming.push(q);
-        this.broadcast();
+        if (this.readerOnline()) this.broadcast(); // only the reader sees the queue
       }
-    } catch { /* the reader can still play; the next tossup is fetched when it is needed */ }
+    } catch { /* the next tossup is fetched when it is needed */ }
     finally {
       this.fillingQueue = false;
       if (gen !== this.queueGen) void this.fillQueue();
-      else this.broadcast();
+      else if (this.readerOnline()) this.broadcast();
     }
   }
 
@@ -2134,7 +2151,8 @@ export class Room {
     const s = this.s;
     return {
       ...s,
-      seenTossups: [...s.seenTossups],
+      // Queued questions aren't saved, so they go back into the pool rather than being lost after a restart.
+      seenTossups: [...s.seenTossups].filter((id) => !this.upcoming.some((q) => q.id === id)),
       seenBonuses: [...s.seenBonuses],
       tossup: s.tossup && { ...s.tossup, locked: [...s.tossup.locked] },
     };

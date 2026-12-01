@@ -42,6 +42,26 @@ function audio(): AudioContext | null {
   } catch { return null; }
 }
 
+/**
+ * Get the sound engine ready during a tap, before the first sound is needed. Made at the first sound instead, it
+ * cost a hitch on the first buzz, and phones (iPhones above all) keep it silent when that first sound comes from
+ * someone else's buzz rather than from a tap. Called from taps in a room only: on iPhones a running sound engine
+ * can pause the player's music, which shouldn't happen just from browsing the home screen.
+ */
+export function warmAudio() {
+  const a = audio(); // made (or resumed) here, inside the tap
+  if (!a || warmed) return;
+  warmed = true;
+  // Older iPhones only unlock sound for a page once something has played inside a tap: one silent sample does it.
+  try {
+    const src = a.createBufferSource();
+    src.buffer = a.createBuffer(1, 1, 22050);
+    src.connect(a.destination);
+    src.start(0);
+  } catch { /* no sound on this device */ }
+}
+let warmed = false;
+
 /** One note: frequency in Hz, start offset and length in seconds. */
 function tone(a: AudioContext, freq: number, at: number, len: number, type: OscillatorType = 'triangle', vol = 0.08, slideTo?: number) {
   const t0 = a.currentTime + at;

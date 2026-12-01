@@ -1,6 +1,6 @@
 import { TOPIC_BY_NAME } from '../../shared/topics';
 import { CategoryChip } from './CategoryChip';
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import type { BuzzMarker, PublicState, Verdict } from '../../shared/types';
 import { DIFFICULTIES, VOTE_SECONDS, buzzWindowSeconds, stepKey } from '../../shared/types';
 import { socket } from '../socket';
@@ -303,7 +303,12 @@ export function TossupCard({ s }: { s: PublicState }) {
     else if (!newestVisible.current) reveal.current?.();
   }, [t.revealed.length]);
 
-  const markersAt = (i: number) => t.buzzes.filter((b) => b.wordIndex === i);
+  // Buzz markers by word. Word ticks keep the same buzz list, so this (and every word below) is reused between words.
+  const byWord = useMemo(() => {
+    const m = new Map<number, BuzzMarker[]>();
+    for (const b of t.buzzes) m.set(b.wordIndex, [...(m.get(b.wordIndex) ?? []), b]);
+    return m;
+  }, [t.buzzes]);
   const words = ended || teleprompter ? t.words ?? t.revealed : t.revealed;
   const hidden = !t.textVisible && !ended && !teleprompter;
 
@@ -333,15 +338,11 @@ export function TossupCard({ s }: { s: PublicState }) {
             const inPower = t.powerIndex !== undefined && t.powerIndex !== null && i < t.powerIndex;
             const cls = [teleprompter && !read ? 'unread' : '', teleprompter && i === t.revealed.length - 1 ? 'cursor' : '', (ended || teleprompter) && inPower ? 'power' : '', !teleprompter ? 'w' : ''].join(' ');
             return (
-              <span key={i}>
-                {markersAt(i).map((m, j) => <Marker key={j} m={m} />)}
-                {(ended || teleprompter) && t.powerIndex === i && <span className="pmark">(*)</span>}
-                <span className={cls} onClick={teleprompter && !read ? () => act('game:revealTo', i + 1) : undefined} title={teleprompter && !read ? 'Jump the cursor here' : undefined}>{w}</span>{' '}
-                {teleprompter && i === t.revealed.length - 1 && <span className="read-end" ref={setNewest} />}
-              </span>
+              <QWord key={i} w={w} cls={cls} markers={byWord.get(i) ?? NO_MARKERS} star={!!(ended || teleprompter) && t.powerIndex === i}
+                jumpTo={teleprompter && !read ? i + 1 : 0} newestRef={teleprompter && i === t.revealed.length - 1 ? setNewest : undefined} />
             );
           })}
-          {markersAt(words.length).map((m, j) => <Marker key={`e${j}`} m={m} />)}
+          {(byWord.get(words.length) ?? NO_MARKERS).map((m, j) => <Marker key={`e${j}`} m={m} />)}
           {!ended && !teleprompter && t.revealed.length < t.totalWords && <span className="caret" />}
           {!teleprompter && <span className="read-end" ref={setNewest} />}
         </p>
@@ -368,6 +369,28 @@ export function TossupCard({ s }: { s: PublicState }) {
     </div>
   );
 }
+
+const NO_MARKERS: BuzzMarker[] = [];
+
+/**
+ * One word of the question. Memoized: a new word arriving changes nothing about the words before it, so React
+ * skips them instead of redoing the whole question for every word (which grew with each word of a long tossup).
+ */
+const QWord = memo(function QWord({ w, cls, markers, star, jumpTo, newestRef }: {
+  w: string; cls: string; markers: BuzzMarker[]; star: boolean;
+  /** Reader: clicking an unread word moves the cursor to it (word number), 0 when it can't. */
+  jumpTo: number;
+  newestRef?: (el: HTMLSpanElement | null) => void;
+}) {
+  return (
+    <span>
+      {markers.map((m, j) => <Marker key={j} m={m} />)}
+      {star && <span className="pmark">(*)</span>}
+      <span className={cls} onClick={jumpTo ? () => act('game:revealTo', jumpTo) : undefined} title={jumpTo ? 'Jump the cursor here' : undefined}>{w}</span>{' '}
+      {newestRef && <span className="read-end" ref={newestRef} />}
+    </span>
+  );
+});
 
 const WHY: Record<'rejected' | 'prompt' | 'wrong', string> = {
   rejected: 'That one is on the answer line’s do-not-accept list.',
