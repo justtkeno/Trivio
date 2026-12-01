@@ -156,6 +156,8 @@ export interface PublicPlayer {
   ping?: number;
   /** The host, reader or an admin muted this player in chat. */
   muted?: boolean;
+  /** After a game: this player tapped "Ready for another". */
+  ready?: boolean;
 }
 
 export type BotSkill = 'easy' | 'medium' | 'hard' | 'expert';

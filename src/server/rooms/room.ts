@@ -218,6 +218,8 @@ export interface RoomState {
    * Its results still go on profiles, but not on the leaderboards.
    */
   unranked?: boolean;
+  /** After a game: players who tapped "Ready for another" (the host sees how many). Cleared when a game starts. */
+  again?: string[];
   /** Open topic vote between tossups (topicVote setting, no reader). */
   vote?: { options: string[]; votes: Record<string, string>; deadline: number } | null;
   /** The category players voted for; used by the next tossup only. */
@@ -638,6 +640,21 @@ export class Room {
     this.broadcast();
   }
 
+  /** The host hands the room to someone else (for example before they leave), at any point in the game. */
+  passHost(by: string, target: string) {
+    const me = this.mustPlayer(by);
+    if (this.s.hostId !== by) fail('Only the host can hand over the room.');
+    if (this.s.daily || this.s.survival) fail('There’s nobody to hand this room to.');
+    const p = this.player(target) ?? fail('That player isn’t in this room.');
+    if (p.id === by) return;
+    if (p.bot) fail('Bots can’t be the host.');
+    if (!p.online) fail(`${p.name} is offline right now.`);
+    this.s.hostId = p.id;
+    if (this.s.seatHold?.host) delete this.s.seatHold.host;
+    this.system(`${me.name} made ${p.name} the host.`);
+    this.broadcast();
+  }
+
   /** Admin: seat anyone as reader, or free the seat (null), even mid-match. */
   adminSetReader(by: string, target: string | null) {
     const admin = this.mustAdmin(by);
@@ -708,6 +725,7 @@ export class Room {
     this.pending = this.pending.filter((x) => x.playerId !== p.id);
     this.removeFromTeam(p);
     this.s.players = this.s.players.filter((x) => x !== p);
+    if (this.s.again?.includes(p.id)) this.s.again = this.s.again.filter((id) => id !== p.id);
     if (this.s.seatHold?.host?.id === p.id) delete this.s.seatHold.host;
     if (this.s.seatHold?.reader?.id === p.id) delete this.s.seatHold.reader;
     if (this.s.hostId === p.id) this.s.hostId = this.s.players.find((x) => x.online && !x.bot)?.id ?? null;
@@ -1097,6 +1115,7 @@ export class Room {
     this.s.pausedAt = null;
     this.s.recorded = false;
     this.s.unranked = false;
+    this.s.again = [];
     this.system('Game started. Good luck!');
     // Party mode: vote on the first topic before any question is read. The first tossup loads when the vote closes.
     this.s.tossup = null;
@@ -1138,6 +1157,21 @@ export class Room {
     if (!mine.includes(num)) mine.push(num);
     this.s.lastActive = Date.now();
     this.io.emitTo([by], 'state', this.snapshot(by));
+  }
+
+  /**
+   * After a game, a player says they'd play another (or takes it back). Only the host or reader can start one, so this
+   * just shows them who's ready. Not in solo rooms (daily, survival), where there is nobody to ask.
+   */
+  setReady(by: string, ready: boolean) {
+    const p = this.mustPlayer(by);
+    if (this.s.daily || this.s.survival) fail('There’s nobody to ask in this room.');
+    if (this.s.phase !== 'gameOver') fail('The game isn’t over yet.');
+    if (p.bot) fail('Bots are always ready.');
+    const again = (this.s.again ??= []).filter((id) => id !== by);
+    if (ready) again.push(by);
+    this.s.again = again;
+    this.broadcast();
   }
 
   end(by: string) {
@@ -2046,13 +2080,13 @@ export class Room {
       ? this.s.teams.map((t) => ({ id: t.id, name: t.name, playerIds: t.playerIds, captainId: this.captainOf(t.id), ...computeTeamTotals(t.id, this.s.rulings, this.s.adjustments) }))
       : [];
     const streaks = this.streaks();
-    const players = this.s.players.map((p) => ({ id: p.id, name: p.name, online: p.online, teamId: this.teamOf(p.id), stats: stats[p.id], ...streaks[p.id], ...(p.bot ? { bot: p.bot } : {}), ...(p.username ? { username: p.username } : {}), ...(p.admin ? { admin: true } : {}), ...(p.title ? { title: p.title } : {}), ...(p.level ? { level: p.level } : {}), ...(p.pic ? { pic: p.pic } : {}), ...(p.ping != null && p.online && !p.bot ? { ping: Math.round(p.ping) } : {}), ...(p.muted ? { muted: true } : {}) }));
+    const over = this.s.phase === 'gameOver';
+    const players = this.s.players.map((p) => ({ id: p.id, name: p.name, online: p.online, teamId: this.teamOf(p.id), stats: stats[p.id], ...streaks[p.id], ...(p.bot ? { bot: p.bot } : {}), ...(p.username ? { username: p.username } : {}), ...(p.admin ? { admin: true } : {}), ...(p.title ? { title: p.title } : {}), ...(p.level ? { level: p.level } : {}), ...(p.pic ? { pic: p.pic } : {}), ...(p.ping != null && p.online && !p.bot ? { ping: Math.round(p.ping) } : {}), ...(p.muted ? { muted: true } : {}), ...(over && this.s.again?.includes(p.id) ? { ready: true } : {}) }));
     // FFA bonus totals live on each player's "team" (themselves).
     const ffaTeams = this.s.settings.mode === 'ffa'
       ? this.s.players.map((p) => ({ id: p.id, name: p.name, playerIds: [p.id], captainId: p.id, ...computeTeamTotals(p.id, this.s.rulings, this.s.adjustments) }))
       : [];
     const allTeams = teams.length ? teams : ffaTeams;
-    const over = this.s.phase === 'gameOver';
     return {
       players, teams: allTeams,
       history: over ? this.scoreHistory() : [],

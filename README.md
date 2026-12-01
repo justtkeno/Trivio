@@ -35,7 +35,7 @@ New players can take the built-in tour: **How to play** in the home footer or th
 4. Scoring (NAQT-style, all configurable): 15 for a correct buzz before the `(*)`, 10 after it, −5 for a wrong answer before the question ends, 0 after. One buzz per player (or per team) per tossup. With **Bounty tossups** on (Settings → Scoring), every so often a tossup is marked **×2 Bounty** before it's read: a correct answer scores double (negs don't change). Bounties are at least 4 tossups apart and come up at least every 8.
 5. In team mode, the team that converts the tossup gets a 3-part bonus. Teammates talk in **team chat**. The captain submits each part.
 6. Press **N** (or **Next tossup**) to continue. **Review** shows every finished question with full text, answer line, and where each player buzzed. Spot a problem (a missing accepted answer, a typo, the wrong category)? Tap **Report** under the answer.
-7. **End game** shows the summary: a podium, points, powers/tens/negs, points per tossup heard, average buzz depth, PPB, and a per-category breakdown. **Share recap** makes an image of the game to send or save.
+7. **End game** shows the summary: a podium, points, powers/tens/negs, points per tossup heard, average buzz depth, PPB, and a per-category breakdown. **Share recap** makes an image of the game to send or save. Players who want another round tap **Ready for another game**; the host sees who's ready, and the count shows on their **New game** button.
 
 Small things that help:
 - Missed one? Under the answer, **you said “…”** explains why (didn’t match, would only have been prompted, or on the do-not-accept list) and lists what the answer line accepts.
@@ -96,6 +96,7 @@ The host or reader can open **👥 Players** (top bar, or the ⋯ menu on a phon
 - **Kick** someone out of the room (they can rejoin with the link)
 - **Ban** someone: their seat and, if they're logged in, their account can't rejoin this room
 - **Let buzz again**: give a player (or team) back their buzz on the tossup being read, for example after a misclick
+- **Make host** (host only): hand the room to someone else, any time, for example before you leave. Leaving mid-game as the host also asks who should take over
 
 Everyone sees a note in chat when one of these happens. None of them are available in the daily challenge.
 

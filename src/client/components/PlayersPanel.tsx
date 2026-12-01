@@ -12,6 +12,8 @@ export function PlayersPanel({ s, onClose }: { s: PublicState; onClose: () => vo
   }, [onClose]);
 
   const iAmAdmin = !!s.players.find((p) => p.id === s.you)?.admin;
+  const iAmHost = s.hostId === s.you;
+  const fixed = !!s.daily || !!s.survival;
   const people = s.players.filter((p) => !p.bot && p.id !== s.you);
   const live = !!s.tossup && (s.phase === 'reading' || s.phase === 'buzz');
 
@@ -22,7 +24,7 @@ export function PlayersPanel({ s, onClose }: { s: PublicState; onClose: () => vo
           <h2>Players</h2>
           <button className="btn ghost icon close-btn" onClick={onClose} aria-label="Close"><Icon name="close" /></button>
         </div>
-        <p className="muted small">Everyone sees a note in chat when you mute, kick or ban someone. A ban keeps their seat and account out of this room.</p>
+        <p className="muted small">Everyone sees a note in chat when you mute, kick or ban someone. A ban keeps their seat and account out of this room.{iAmHost && ' Leaving? Make someone else the host first so the room keeps going.'}</p>
 
         {people.length === 0 && <p className="muted">Nobody else is here yet.</p>}
         <table className="admin-people">
@@ -42,6 +44,9 @@ export function PlayersPanel({ s, onClose }: { s: PublicState; onClose: () => vo
                   <td className="admin-actions">
                     {protectedSeat ? <span className="muted small">Trivio creator</span> : (
                       <>
+                        {iAmHost && !fixed && p.online && p.id !== s.hostId && (
+                          <button className="btn small" onClick={() => { if (confirm(`Make ${p.name} the host? They'll run the room instead of you.`)) act('host:pass', p.id); }}>Make host</button>
+                        )}
                         {lockedOut && <button className="btn small" onClick={() => act('player:rebuzz', p.id)}>Let buzz again</button>}
                         <button className="btn small" onClick={() => act('player:mute', p.id, !p.muted)}>{p.muted ? 'Unmute' : 'Mute'}</button>
                         <button className="btn small" onClick={() => { if (confirm(`Remove ${p.name} from the room?`)) act('player:kick', p.id, false); }}>Kick</button>
