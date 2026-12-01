@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { keyBindings, keyLabel, resetKeyBindings, setKeyBinding } from '../src/client/keys';
+import { keyActionsFor, keyBindings, keyLabel, resetKeyBindings, setKeyBinding } from '../src/client/keys';
 
 beforeEach(() => {
   const mem = new Map<string, string>();
@@ -40,6 +40,23 @@ describe('keyboard shortcuts', () => {
   it('ignores junk in storage', () => {
     localStorage.setItem('qb:keys', '{not json');
     expect(keyBindings().next).toBe('KeyN');
+  });
+
+  it('shows the Peek key to site admins only', () => {
+    expect(keyActionsFor(false).map((a) => a.id)).not.toContain('peek');
+    expect(keyActionsFor(true).map((a) => a.id)).toContain('peek');
+    expect(keyBindings().peek).toBe('Backquote');
+  });
+
+  it('never swaps with the hidden Peek key for other players (that would give it away)', () => {
+    expect(setKeyBinding('buzz', 'Backquote')).toEqual({ ok: true });
+    expect(keyBindings().peek).toBe('Backquote');
+  });
+
+  it('lets an admin rebind Peek, swapping like any other key', () => {
+    expect(setKeyBinding('peek', 'KeyK', true)).toEqual({ ok: true });
+    expect(setKeyBinding('buzz', 'KeyK', true)).toEqual({ ok: true, swapped: 'peek' });
+    expect(keyBindings()).toMatchObject({ buzz: 'KeyK', peek: 'Space' });
   });
 
   it('labels keys the way people say them', () => {
