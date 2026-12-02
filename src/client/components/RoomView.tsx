@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import type { ChatMessage, PublicState } from '../../shared/types';
 import { SettingsMenu } from './AppSettings';
 import { call, prefs } from '../socket';
+import { warmAudio } from '../sounds';
 
 import { SiteAdminPanel, Tutorial } from '../lazy';
 import { Announcement } from './Announcement';
@@ -76,6 +77,7 @@ export function RoomView({ state: s, chat, connected, fresh, onRename, onLeave, 
   const isAdmin = !!s.players.find((p) => p.id === s.you)?.admin;
   const canModerate = (r.isController || isAdmin) && !r.fixed;
   usePeekKey(isAdmin, !!s.admin?.peek);
+  useWarmAudio();
 
   useEffect(() => {
     let t: ReturnType<typeof setTimeout>;
@@ -269,6 +271,20 @@ function usePeekKey(isAdmin: boolean, peeking: boolean) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [isAdmin, peeking, keys.peek]);
+}
+
+/** The first tap or key press in a room gets the sound engine ready (see `warmAudio`), so the first buzz sounds at once. */
+function useWarmAudio() {
+  useEffect(() => {
+    const warm = () => {
+      warmAudio();
+      window.removeEventListener('pointerdown', warm, true);
+      window.removeEventListener('keydown', warm, true);
+    };
+    window.addEventListener('pointerdown', warm, true);
+    window.addEventListener('keydown', warm, true);
+    return () => { window.removeEventListener('pointerdown', warm, true); window.removeEventListener('keydown', warm, true); };
+  }, []);
 }
 
 /** Keep the screen on while `on` (browsers that support it). Re-taken when the tab comes back, since hiding it drops the lock. */

@@ -22,9 +22,14 @@ export function WakeScreen() {
     const onConnect = () => setWaiting(false);
     socket.on('connect', onConnect);
     const show = setTimeout(() => setShown(true), SHOW_AFTER_MS);
-    const tick = setInterval(() => setNow(Date.now()), 250);
-    return () => { socket.off('connect', onConnect); clearTimeout(show); clearInterval(tick); };
+    return () => { socket.off('connect', onConnect); clearTimeout(show); };
   }, [waiting]);
+  // The bar only moves once the screen is up (before that, nothing to redraw).
+  useEffect(() => {
+    if (!waiting || !shown) return;
+    const tick = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(tick);
+  }, [waiting, shown]);
 
   if (!waiting || !shown) return null;
   const elapsed = now - start;

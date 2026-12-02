@@ -229,7 +229,8 @@ describe('tossup flow', () => {
     room.next(ids[0]); // host skips
     room.next(ids[0]);
     await flush();
-    expect(room.s.seenTossups.size).toBe(2);
+    // The two played, plus the next one kept ready (queued questions count as seen so they can't come up twice).
+    expect(room.s.seenTossups.size).toBe(3);
     expect(room.s.tossup!.num).toBe(2);
   });
 
@@ -1019,5 +1020,61 @@ describe('review list in broadcasts', () => {
     expect(sent.at(-1)!.reviewVersion).toBe(end.reviewVersion);
     // Direct snapshots (a joiner's first look, the big screen) always have it.
     expect(room.snapshot(host).review).toHaveLength(1);
+  });
+});
+
+describe('keeping the next tossup ready (no reader)', () => {
+  /** A QBReader that takes a second to answer, counting its calls. */
+  function slowProvider() {
+    let n = 0;
+    const p = { calls: 0, provider: {
+      nextTossup: async () => { p.calls++; await new Promise((r) => setTimeout(r, 1000)); return { ...TOSSUP, id: `ready-${++n}` }; },
+      nextBonus: async () => null,
+    } as QuestionProvider };
+    return p;
+  }
+  async function slowSetup(settings: Record<string, unknown> = {}) {
+    const slow = slowProvider();
+    const room = new Room('TEST', io, { qbreader: slow.provider });
+    const ids = ['Ann', 'Bob'].map((n) => room.join(n).playerId);
+    room.updateSettings(ids[0], { wpm: 600, ...settings });
+    room.start(ids[0]);
+    await vi.advanceTimersByTimeAsync(1000); // tossup 1 arrives
+    return { room, ids, slow };
+  }
+
+  it('fetches the next tossup while this one is read, so Next starts it at once', async () => {
+    const { room, ids, slow } = await slowSetup();
+    expect(room.s.tossup!.num).toBe(1);
+    await vi.advanceTimersByTimeAsync(1000); // the next one, fetched during tossup 1
+    expect(slow.calls).toBe(2);
+    room.next(ids[0]); // host skips tossup 1
+    expect(room.s.phase).toBe('tossupEnd');
+    room.next(ids[0]); // Next: tossup 2 starts with no wait on QBReader
+    expect(room.s.phase).toBe('reading');
+    expect(room.s.tossup!.num).toBe(2);
+    expect(room.s.tossup!.q.id).toBe('ready-2');
+  });
+
+  it('never shows the ready question to players', async () => {
+    const { room, ids } = await slowSetup();
+    await vi.advanceTimersByTimeAsync(1000);
+    const view = room.snapshot(ids[1]);
+    expect(view.upcoming).toBeUndefined();
+    expect(JSON.stringify(view)).not.toContain('ready-2');
+  });
+
+  it('does not fetch ahead for the last tossup of the game', async () => {
+    const { slow } = await slowSetup({ gameLength: 1 });
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(slow.calls).toBe(1);
+  });
+
+  it('gives the ready question back after new filters', async () => {
+    const { room, ids } = await slowSetup();
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(room.s.seenTossups.has('ready-2')).toBe(true);
+    room.updateSettings(ids[0], { filters: { ...room.s.settings.filters, categories: ['History'] } });
+    expect(room.s.seenTossups.has('ready-2')).toBe(false);
   });
 });

@@ -26,6 +26,7 @@ import { Stats } from './stats/stats';
 import { Leaderboards } from './leaderboards/leaderboards';
 import { isBoard, isPeriod } from '../shared/leaderboards';
 import { FileStatsStore, PgStatsStore } from './stats/store';
+import { precompressedAssets } from './precompressed';
 
 const PORT = Number(process.env.PORT ?? 3000);
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -202,6 +203,7 @@ app.get('/api/leaderboards', async (req, res) => {
 });
 app.use('/api', accounts.router());
 if (existsSync(CLIENT_DIR)) {
+  app.use(precompressedAssets(CLIENT_DIR));
   app.use(express.static(CLIENT_DIR, {
     setHeaders(res, path) {
       // The service worker and page must always be re-checked; hashed assets never change.

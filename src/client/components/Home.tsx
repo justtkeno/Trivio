@@ -39,6 +39,14 @@ export function Home({ initialCode, error, connected, onJoin, onCreate, onDaily,
   const [name, setName] = useState(() => prefs.name() || randomName());
   const [code, setCode] = useState(initialCode ?? '');
   const [busy, setBusy] = useState(false);
+  // A normal load connects within a moment: only say "Connecting" if it's taking a while, so the line doesn't flash
+  // up and vanish (moving everything below it) on every visit.
+  const [slowConnect, setSlowConnect] = useState(false);
+  useEffect(() => {
+    if (connected) { setSlowConnect(false); return; }
+    const t = setTimeout(() => setSlowConnect(true), 1200);
+    return () => clearTimeout(t);
+  }, [connected]);
   const [err, setErr] = useState<string | null>(null);
   const [feedback, setFeedback] = useState(false);
   const [practiceOpen, setPracticeOpen] = useState(false);
@@ -121,7 +129,7 @@ export function Home({ initialCode, error, connected, onJoin, onCreate, onDaily,
             </ChoiceCard>
           </div>
         )}
-        {!connected && <p className="warn">Connecting to server…</p>}
+        {!connected && slowConnect && <p className="warn">Connecting to server…</p>}
         {(err || error) && <p className="error">{err || error}</p>}
 
         <footer className="home-foot">
