@@ -410,6 +410,45 @@ describe('players', () => {
   });
 });
 
+describe('handing over the host seat', () => {
+  it('lets the host pass the room to someone who is here, mid-game', async () => {
+    const { room, ids } = await setup(['Ann', 'Bob', 'Cy']);
+    expect(() => room.passHost(ids[1], ids[2])).toThrow(/Only the host/);
+    room.disconnect(ids[2]);
+    expect(() => room.passHost(ids[0], ids[2])).toThrow(/offline/);
+    room.passHost(ids[0], ids[1]);
+    expect(room.s.hostId).toBe(ids[1]);
+    expect(room.s.chat.at(-1)?.text).toMatch(/Ann made Bob the host/);
+    // The old host leaving afterwards doesn't hold the seat or take it back on return.
+    room.disconnect(ids[0]);
+    expect(room.s.seatHold?.host).toBeUndefined();
+    room.join('Ann', room.s.players.find((p) => p.id === ids[0])!.token);
+    expect(room.s.hostId).toBe(ids[1]);
+  });
+});
+
+describe('ready for another game', () => {
+  it('shows who is ready after a game and clears it when the next one starts', async () => {
+    const { room, ids } = await setup(['Ann', 'Bob', 'Cy']);
+    expect(() => room.setReady(ids[1], true)).toThrow(/isn’t over/);
+    room.end(ids[0]);
+    room.setReady(ids[1], true);
+    room.setReady(ids[2], true);
+    room.setReady(ids[2], false);
+    const ready = () => room.snapshot(ids[0]).players.filter((p) => p.ready).map((p) => p.name);
+    expect(ready()).toEqual(['Bob']);
+    room.setReady(ids[1], true); // a second tap doesn't count twice
+    expect(room.s.again).toEqual([ids[1]]);
+    room.kick(ids[0], ids[1]);
+    expect(room.s.again).toEqual([]);
+    room.setReady(ids[2], true);
+    room.start(ids[0]);
+    await flush();
+    expect(room.s.again).toEqual([]);
+    expect(room.snapshot(ids[0]).players.some((p) => p.ready)).toBe(false);
+  });
+});
+
 describe('changing settings mid-match', () => {
   it('stretches a running answer clock and tells everyone', async () => {
     const { room, ids } = await setup();

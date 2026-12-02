@@ -40,6 +40,7 @@ export function Summary({ s }: { s: PublicState }) {
 
       <Podium s={s} />
       <XpNews />
+      <Again s={s} />
 
       {s.highlights.length > 0 && (
         <div className="highlights">
@@ -106,9 +107,44 @@ export function Summary({ s }: { s: PublicState }) {
       )}
 
       <div className="row gap summary-actions">
-        {r.isController && !s.survival && <button className="btn primary big" onClick={() => act('game:start')}>New game</button>}
+        {r.isController && !s.survival && <button className="btn primary big" onClick={() => act('game:start')}>New game{readyCount(s) ? ` · ${readyCount(s)} ready` : ''}</button>}
         {!s.survival && !s.daily && <button className="btn big" onClick={() => void import('../recap').then((m) => m.shareRecap(s))}>Share recap</button>}
       </div>
+    </div>
+  );
+}
+
+/** People (not bots, not the host or reader) who could say they're ready for another game. */
+function askers(s: PublicState) {
+  return s.players.filter((p) => p.online && !p.bot && p.id !== s.hostId && p.id !== s.readerId);
+}
+const readyCount = (s: PublicState) => askers(s).filter((p) => p.ready).length;
+
+const names = (xs: string[]) => (xs.length <= 2 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
+
+/**
+ * "Ready for another game": only the host or reader can start one, so everyone else taps this and the host sees who's
+ * waiting (here and on the New game button). Not in solo rooms.
+ */
+function Again({ s }: { s: PublicState }) {
+  const r = roles(s);
+  if (r.fixed) return null;
+  const others = askers(s);
+  if (!others.length) return null;
+  const ready = others.filter((p) => p.ready);
+  const me = others.find((p) => p.id === r.me);
+  const count = `${ready.length} of ${others.length} ready`;
+  if (!me) {
+    // The host or reader: just who's waiting.
+    if (!ready.length) return null;
+    return <p className="again" role="status"><b>{names(ready.map((p) => p.name))}</b> {ready.length === 1 ? 'is' : 'are'} ready for another game.</p>;
+  }
+  return (
+    <div className="again row gap">
+      <button className={`btn${me.ready ? ' on' : ''}`} aria-pressed={!!me.ready} onClick={() => act('game:ready', !me.ready)}>
+        {me.ready ? '✓ Ready' : 'Ready for another game'}
+      </button>
+      <span className="muted small" role="status">{me.ready ? `Waiting for the host to start · ${count}` : ready.length ? count : 'The host starts the next one.'}</span>
     </div>
   );
 }

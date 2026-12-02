@@ -160,7 +160,7 @@ export function RoomView({ state: s, chat, connected, fresh, onRename, onLeave, 
                 {!r.fixed && <button role="menuitem" onClick={openBigScreen}><Icon name="screen" /> Big-screen view</button>}
                 {(r.isController && !r.fixed) || canModerate || isAdmin ? <div className="menu-label">{r.isReader ? 'Reader' : r.isHost ? 'Host' : 'Admin'}</div> : null}
                 {r.isController && !r.fixed && <button role="menuitem" onClick={() => setShowSettings(true)}><Icon name="sliders" /> Room settings <span className="menu-hint">rules for this room</span></button>}
-                {canModerate && <button role="menuitem" onClick={() => setShowPlayers(true)}><Icon name="users" /> Players <span className="menu-hint">kick, ban, mute</span></button>}
+                {canModerate && <button role="menuitem" onClick={() => setShowPlayers(true)}><Icon name="users" /> Players <span className="menu-hint">{r.isHost ? 'make host, kick, mute' : 'kick, ban, mute'}</span></button>}
                 {r.isController && midGame && <button role="menuitem" onClick={() => { if (confirm(endPrompt)) act('game:end'); }}><Icon name="flag" /> {s.survival ? 'End run' : 'End game'}</button>}
                 {isAdmin && <button role="menuitem" onClick={() => setShowAdmin(true)}><Icon name="shield" /> Admin</button>}
                 <div className="menu-label">You</div>
@@ -315,20 +315,38 @@ function LeaveConfirm({ s, isHost, onStay, onLeave }: { s: PublicState; isHost: 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onStay]);
-  const others = s.players.filter((p) => p.online && !p.bot && p.id !== s.you).length;
+  const people = s.players.filter((p) => p.online && !p.bot && p.id !== s.you);
+  const others = people.length;
+  // The host picks who runs the room next (the server would otherwise take the first player still here).
+  const handOff = isHost && !s.daily && !s.survival && others > 0;
+  const [heir, setHeir] = useState(people[0]?.id ?? '');
+  const leave = () => {
+    if (handOff && heir && people.some((p) => p.id === heir)) call('host:pass', heir).catch(() => {}).finally(onLeave);
+    else onLeave();
+  };
   const body = s.survival
     ? 'Your run keeps going while you’re away, so any tossup that goes by costs a life. To finish it now, use End run instead.'
     : s.daily
       ? 'The daily challenge keeps going while you’re away. You can come back from the home page to finish it, but tossups you miss still count.'
-      : `You’ll drop out of this match${others ? ` with ${others} other player${others === 1 ? '' : 's'}` : ''}. You can rejoin with the room code while it’s still going.${isHost && others ? ' Someone else will take over as host.' : ''}`;
+      : `You’ll drop out of this match${others ? ` with ${others} other player${others === 1 ? '' : 's'}` : ''}. You can rejoin with the room code while it’s still going.`;
   return (
     <div className="modal-back" onMouseDown={(e) => e.target === e.currentTarget && onStay()}>
       <div className="modal leave-confirm" role="alertdialog" aria-labelledby="leave-title" aria-describedby="leave-body">
         <h2 id="leave-title">{s.survival ? 'Leave your run?' : s.daily ? 'Leave the daily challenge?' : 'Leave the game?'}</h2>
         <p id="leave-body" className="muted">{body}</p>
+        {handOff && (others === 1
+          ? <p className="muted"><b>{people[0].name}</b> will take over as host.</p>
+          : (
+            <label className="hand-off">
+              <span>New host</span>
+              <select value={heir} onChange={(e) => setHeir(e.target.value)}>
+                {people.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+            </label>
+          ))}
         <div className="row gap end">
           <button className="btn" autoFocus onClick={onStay}>Stay</button>
-          <button className="btn bad" onClick={onLeave}>Leave</button>
+          <button className="btn bad" onClick={leave}>Leave</button>
         </div>
       </div>
     </div>
