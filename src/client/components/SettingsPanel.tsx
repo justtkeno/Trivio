@@ -14,6 +14,7 @@ export function SettingsPanel({ s, onClose, only }: { s: PublicState; onClose: (
   const set = <K extends keyof Settings>(k: K, v: Settings[K]) => setF((x) => ({ ...x, [k]: v }));
   const setFilter = (patch: Partial<Settings['filters']>) => setF((x) => ({ ...x, filters: { ...x.filters, ...patch } }));
   const midGame = ['loading', 'reading', 'buzz', 'bonus'].includes(s.phase);
+  const isReader = !!s.you && s.you === s.readerId;
   const tabs = only ? QUESTION_TABS : ALL_TABS;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
@@ -59,9 +60,9 @@ export function SettingsPanel({ s, onClose, only }: { s: PublicState; onClose: (
       <input type="number" min={min} max={max} step={step} value={f[k] as number} onChange={(e) => set(k, Number(e.target.value) as any)} />
     </label>
   );
-  const check = (k: keyof Settings, label: string, hint?: string, term?: TermId) => (
-    <label className="check">
-      <input type="checkbox" checked={f[k] as boolean} onChange={(e) => set(k, e.target.checked as any)} />
+  const check = (k: keyof Settings, label: string, hint?: string, term?: TermId, disabled = false) => (
+    <label className={`check ${disabled ? 'disabled' : ''}`}>
+      <input type="checkbox" checked={!!f[k]} disabled={disabled} onChange={(e) => set(k, e.target.checked as any)} />
       <span>{label}{term && <Info term={term} />}{hint && <small className="muted"> — {hint}</small>}</span>
     </label>
   );
@@ -135,7 +136,9 @@ export function SettingsPanel({ s, onClose, only }: { s: PublicState; onClose: (
 
         <section>
           <h3>Reader <Info term="reader" /></h3>
-          {check('showTextToPlayers', 'Show question text to players while the reader reads', 'off = players only hear it')}
+          {check('ownPace', 'Read at my own pace', 'no moving cursor; players only listen; press Done reading at the end', undefined, !isReader)}
+          {check('showTextToPlayers', 'Players follow along with the words', f.ownPace ? 'not at your own pace: players listen' : 'off = players only hear it', undefined, !isReader || !!f.ownPace)}
+          {!isReader && <p className="muted small">Only the reader chooses how the questions are read.</p>}
           {check('readerRules', 'Reader rules on answers', 'auto-check becomes a suggestion')}
         </section>
         </>)}

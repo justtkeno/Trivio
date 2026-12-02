@@ -9,6 +9,7 @@ import { partyOn } from './SettingsPanel';
 import { Icon } from './Icon';
 import { Info } from './Info';
 import { PresetPicker } from './Presets';
+import { ReadingMode } from './ReadingMode';
 
 interface Props {
   s: PublicState; fresh: boolean;
@@ -109,6 +110,7 @@ export function Lobby({ s, fresh, onRename, onSettings, onBigInvite, onBigScreen
           ) : (
             <p className="muted small">With no reader, the app shows each question word by word. A reader sees every question early, reads it out loud (in person or on a call), sets the pace and rules on answers.<Info term="reader" /></p>
           )}
+          {reader && <ReadingMode s={s} />}
           {reader && s.settings.topicVote && <p className="muted small">While someone holds the reader seat, there’s no topic vote.</p>}
           <div className="row gap">
             {!s.readerId && <button className="btn small" onClick={() => act('reader:set', r.me)}>Be the reader</button>}

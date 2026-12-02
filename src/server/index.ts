@@ -969,6 +969,7 @@ io.on('connection', (socket) => {
   on('game:pause', handle(socket, (r, p, paused) => r.setPaused(p, !!paused)));
   on('game:hold', handle(socket, (r, p, paused) => r.pauseGame(p, !!paused)));
   on('game:revealTo', handle(socket, (r, p, count) => r.revealTo(p, count)));
+  on('reader:markBuzz', handle(socket, (r, p, count) => r.markBuzz(p, count)));
   on('buzz', handle(socket, (r, p, count) => r.buzz(p, count)));
   on('answer:typing', (text: unknown) => {
     if (typeof text !== 'string') return;
