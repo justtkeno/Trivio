@@ -203,7 +203,15 @@ a.btn.primary { color: var(--accent-ink); }
 .swatch.locked { filter: saturate(.35); }
 .reward-picker .lock { position: absolute; }
 .frame-opt .lock { right: 2px; bottom: 2px; color: var(--muted); }
-.reward-hint { color: var(--muted); }
+.reward-hint { color: var(--muted); display: grid; gap: .35rem; }
+/* The Stars shop: Buy under a tapped locked color or frame. */
+.stars-amt { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stars-amt > span:first-child, .star-gain > span:first-child { color: var(--pencil, var(--accent)); margin-right: .2em; font-family: var(--font); }
+.shop-row { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; color: var(--text); }
+.shop-row .btn { white-space: nowrap; }
+.shop-row .error { margin: 0; flex-basis: 100%; }
+.star-line { display: flex; align-items: center; gap: .3rem; margin-top: .25rem; color: var(--muted); }
+.star-line .stars-amt { color: var(--text); font-weight: 600; }
 
 /* The profile color, quietly, on the head card */
 .profile-head { background: linear-gradient(color-mix(in srgb, var(--accent) 6%, var(--surface)), var(--surface) 110px); border-color: color-mix(in srgb, var(--accent) 22%, var(--border)); }
@@ -533,6 +541,7 @@ a.creator-badge:hover { filter: brightness(1.1); }
 /* XP after a game */
 .xp-news { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; justify-content: center; margin: .5rem auto 0; font-size: .88rem; }
 .xp-news .xp-gain { font-weight: 700; color: var(--accent); }
+.xp-news .star-gain { font-family: var(--mono); font-weight: 600; font-variant-numeric: tabular-nums; }
 .xp-news .level-up { padding: .1rem .5rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .xp-news .xp-bar > i { animation: xp-fill .9s ease both; }
 @keyframes xp-fill { from { width: var(--from, 0%); } }

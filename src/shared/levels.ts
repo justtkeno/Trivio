@@ -35,6 +35,12 @@ export const xpForGame = (g: GameRecord) => xpParts(g).reduce((n, p) => n + p.xp
 
 export const MAX_LEVEL = 100;
 
+/** Stars (the shop's currency): one for every STAR_XP XP, plus LEVEL_STARS for each level reached. */
+export const STAR_XP = 5;
+export const LEVEL_STARS = 25;
+/** All the Stars an account's XP total has earned (what it has now is this minus what it spent, plus admin gifts). */
+export const starsForXp = (xp: number) => Math.floor(Math.max(0, xp) / STAR_XP) + LEVEL_STARS * (levelFor(Math.max(0, xp)).level - 1);
+
 /** XP for the first level-up, and how much more each later level takes. */
 const FIRST_LEVEL_XP = 100;
 const LEVEL_STEP_XP = 8;

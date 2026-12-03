@@ -17,6 +17,7 @@ function XpNews() {
   return (
     <div className="xp-news" role="status">
       <span className="xp-gain">+{x.gained} XP{x.boost ? <span className="boost-chip">{fmtMultiplier(x.boost)} boost</span> : null}</span>
+      {x.stars && x.stars.gained > 0 && <span className="star-gain" title={`${x.stars.total.toLocaleString('en-US')} Stars to spend on colors and frames`}><span aria-hidden="true">★</span> +{x.stars.gained}<span className="sr-only"> Stars</span></span>}
       {leveled ? <span className="level-up">Level {x.after.level}!</span> : <span className="muted">Level {x.after.level}</span>}
       <span className="xp-bar"><i style={{ width: `${pctOf(x.after)}%`, ['--from' as string]: leveled ? '0%' : `${pctOf(x.before)}%` }} /></span>
       {x.after.need > 0 && <span className="muted small">{x.after.need - x.after.into} XP to level {x.after.level + 1}</span>}

@@ -40,6 +40,10 @@ export interface Me extends Look {
   usernameChangedAt: number | null;
   /** Their own game presets, saved on the account. */
   presets: Preset[];
+  /** Stars to spend in the shop (profile colors and frames). */
+  stars: number;
+  /** Bought rewards, as `<kind>:<id>` (see ownedOf in shared/profile.ts). */
+  owned: string[];
   createdAt: number;
   /** Site admin (the creator): can take the host seat in any room and moderate accounts. */
   admin: boolean;

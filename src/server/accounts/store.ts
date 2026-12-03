@@ -40,6 +40,10 @@ export interface User {
   avatarAt?: number | null;
   /** Total XP from saved games. Missing or null: not worked out yet (see Accounts.xpOf). */
   xp?: number | null;
+  /** Stars to spend in the shop. Missing or null: not worked out yet (see Accounts.starsOf). */
+  stars?: number | null;
+  /** Rewards bought with Stars, as `<kind>:<id>` (see shared/profile.ts ownedOf). */
+  owned?: string[];
 }
 
 /** A friend request from `from` to `to`; once accepted, the two are friends. */
@@ -116,6 +120,17 @@ export interface AccountStore {
   usersWithoutXp(): Promise<string[]>;
   /** Admin: replace the total (null: work it out again from saved games next time). */
   setXp(userId: string, xp: number | null): Promise<void>;
+  /** Adds (or with a negative n, takes) Stars, never below 0. Does nothing while the balance isn't set. Returns the new balance, or null. */
+  addStars(userId: string, n: number): Promise<number | null>;
+  /** Sets the balance if it isn't set yet. Returns the balance now stored. */
+  initStars(userId: string, stars: number): Promise<number>;
+  /** Admin: replace the balance. */
+  setStars(userId: string, stars: number): Promise<void>;
+  /**
+   * Spends `price` Stars on `key` in one step: only when the balance covers it and the item isn't owned yet.
+   * Returns the new balance, or null when it didn't buy.
+   */
+  buyItem(userId: string, key: string, price: number): Promise<number | null>;
   readonly kind: string;
 }
 
@@ -334,6 +349,33 @@ export class FileAccountStore implements AccountStore {
     u.xp = xp;
     this.save();
   }
+  async addStars(userId: string, n: number) {
+    const u = this.d.users.find((x) => x.id === userId);
+    if (!u || u.stars == null) return null;
+    u.stars = Math.max(0, u.stars + n);
+    this.save();
+    return u.stars;
+  }
+  async initStars(userId: string, stars: number) {
+    const u = this.d.users.find((x) => x.id === userId);
+    if (!u) return stars;
+    if (u.stars == null) { u.stars = stars; this.save(); }
+    return u.stars;
+  }
+  async setStars(userId: string, stars: number) {
+    const u = this.d.users.find((x) => x.id === userId);
+    if (!u) return;
+    u.stars = Math.max(0, stars);
+    this.save();
+  }
+  async buyItem(userId: string, key: string, price: number) {
+    const u = this.d.users.find((x) => x.id === userId);
+    if (!u || u.stars == null || u.stars < price || u.owned?.includes(key)) return null;
+    u.stars -= price;
+    u.owned = [...(u.owned ?? []), key];
+    this.save();
+    return u.stars;
+  }
 }
 
 // ---------- Postgres (production) ----------
@@ -358,6 +400,8 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS titles JSONB;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS title TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_at BIGINT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS xp BIGINT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS stars BIGINT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS owned JSONB;
 CREATE TABLE IF NOT EXISTS avatars (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   data BYTEA NOT NULL
@@ -404,6 +448,7 @@ interface UserRow {
   settings: Record<string, unknown> | null; created_at: string; visibility: Visibility | null; pinned: string[] | null; granted_badges: string[] | null;
   color: string | null; frame: string | null; email: string | null; email_verified: boolean | null; username_changed_at: string | null; presets: Preset[] | null;
   titles: string[] | null; title: string | null; avatar_at: string | null; xp: string | null;
+  stars: string | null; owned: string[] | null;
 }
 const fromRow = (r: UserRow | undefined): User | null => r ? {
   id: r.id, username: r.username, key: r.key, passwordHash: r.password_hash, displayName: r.display_name,
@@ -415,6 +460,7 @@ const fromRow = (r: UserRow | undefined): User | null => r ? {
   ...(r.username_changed_at ? { usernameChangedAt: Number(r.username_changed_at) } : {}),
   ...(r.presets ? { presets: r.presets } : {}),
   avatarAt: r.avatar_at == null ? null : Number(r.avatar_at), xp: r.xp == null ? null : Number(r.xp),
+  stars: r.stars == null ? null : Number(r.stars), ...(r.owned?.length ? { owned: r.owned } : {}),
 } : null;
 
 export class PgAccountStore implements AccountStore {
@@ -590,5 +636,24 @@ export class PgAccountStore implements AccountStore {
   }
   async setXp(userId: string, xp: number | null) {
     await this.pool.query('UPDATE users SET xp = $2 WHERE id = $1', [userId, xp]);
+  }
+  async addStars(userId: string, n: number) {
+    const r = await this.pool.query<{ stars: string }>('UPDATE users SET stars = GREATEST(0, stars + $2) WHERE id = $1 AND stars IS NOT NULL RETURNING stars', [userId, n]);
+    return r.rows[0] ? Number(r.rows[0].stars) : null;
+  }
+  async initStars(userId: string, stars: number) {
+    await this.pool.query('UPDATE users SET stars = $2 WHERE id = $1 AND stars IS NULL', [userId, stars]);
+    const r = await this.pool.query<{ stars: string | null }>('SELECT stars FROM users WHERE id = $1', [userId]);
+    return r.rows[0]?.stars != null ? Number(r.rows[0].stars) : stars;
+  }
+  async setStars(userId: string, stars: number) {
+    await this.pool.query('UPDATE users SET stars = $2 WHERE id = $1', [userId, Math.max(0, stars)]);
+  }
+  async buyItem(userId: string, key: string, price: number) {
+    const r = await this.pool.query<{ stars: string }>(
+      `UPDATE users SET stars = stars - $2, owned = COALESCE(owned, '[]'::jsonb) || jsonb_build_array($3::text)
+        WHERE id = $1 AND stars >= $2 AND NOT (COALESCE(owned, '[]'::jsonb) ? $3) RETURNING stars`,
+      [userId, price, key]);
+    return r.rows[0] ? Number(r.rows[0].stars) : null;
   }
 }

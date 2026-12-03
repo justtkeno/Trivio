@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { MAX_LEVEL, xpAtLevel } from '../../shared/levels';
-import { adminSetXp } from '../account';
+import { adminSetStars, adminSetXp } from '../account';
 
 type Run = (fn: () => Promise<string | void>) => Promise<void>;
 
@@ -42,6 +42,7 @@ export function AdminXp({ username, mine, run, busy, onChange }: {
       <button type="button" className="btn small" disabled={busy} onClick={setLevel}>Set level</button>
       <button type="button" className="btn small" disabled={busy} onClick={max}>Max level</button>
       <button type="button" className="btn small ghost" disabled={busy} onClick={earned}>Back to earned XP</button>
+      <AdminStars username={username} mine={mine} run={run} busy={busy} />
     </>
   );
 }
@@ -66,6 +67,25 @@ export function MyLevel({ username, level, run, busy }: { username: string; leve
         <button className="btn small primary" disabled={busy || !(Number(want) >= 1 && Number(want) <= MAX_LEVEL)}>Set my level</button>
       </form>
       <div className="row gap"><AdminXp username={username} mine run={run} busy={busy} /></div>
+    </>
+  );
+}
+
+/** Admin Stars tools for one account (yours too): give or take Stars. */
+export function AdminStars({ username, mine, run, busy }: { username: string; mine?: boolean; run: Run; busy: boolean }) {
+  const change = (sign: 1 | -1) => {
+    const raw = prompt(`How many Stars to ${sign > 0 ? 'give' : 'take from'}${mine ? ' yourself' : ` @${username}`}?\n(A game earns about 15; the dearest frame is 3,400.)`);
+    const n = Math.trunc(Number(String(raw ?? '').replace(/[,\s]/g, '')));
+    if (!raw || !Number.isFinite(n) || n <= 0) return;
+    void run(async () => {
+      const r = await adminSetStars(username, { add: sign * n });
+      return `${mine ? 'You have' : `@${username} has`} ${r.stars.toLocaleString()} Stars now.`;
+    });
+  };
+  return (
+    <>
+      <button type="button" className="btn small" disabled={busy} onClick={() => change(1)}>+ Stars</button>
+      <button type="button" className="btn small" disabled={busy} onClick={() => change(-1)}>− Stars</button>
     </>
   );
 }

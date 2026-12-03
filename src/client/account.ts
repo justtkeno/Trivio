@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Preset } from '../shared/presets';
 import type { Me, ProfileView } from '../shared/accounts';
-import type { TitleOption, Visibility } from '../shared/profile';
+import type { RewardKind, TitleOption, Visibility } from '../shared/profile';
 import type { BoostView, LevelInfo } from '../shared/levels';
 import { prefs, socket } from './socket';
 
@@ -143,6 +143,18 @@ export async function updateMe(patch: { displayName?: string; bio?: string; visi
   return user;
 }
 
+/** Buy a profile color or avatar frame with Stars. It's unlocked afterwards but not put on. */
+export async function buyReward(kind: RewardKind, id: string) {
+  const { user } = await api<{ user: Me }>('/me/buy', { method: 'POST', body: { kind, id } });
+  set(user);
+  return user;
+}
+
+/** Admin: give (or with a negative number, take) Stars, or set the balance. */
+export async function adminSetStars(username: string, change: { add: number } | { set: number }) {
+  return api<{ ok: true; stars: number }>(`/admin/users/${encodeURIComponent(username)}/stars`, { method: 'POST', body: change });
+}
+
 /** The titles this account can equip (given by an admin, or earned with badges) and the one it wears. */
 export async function fetchTitles() {
   return api<{ options: TitleOption[]; equipped: string | null }>('/me/titles');
@@ -226,13 +238,13 @@ window.addEventListener('qb-settings', (e) => {
 
 // ---------- XP from the last finished game ----------
 
-export interface XpNews { gained: number; before: LevelInfo; after: LevelInfo; unlocked: string[]; boost?: number; at: number }
+export interface XpNews { gained: number; before: LevelInfo; after: LevelInfo; unlocked: string[]; boost?: number; stars?: { gained: number; total: number }; at: number }
 let xpNews: XpNews | null = null;
 const xpListeners = new Set<() => void>();
 
 socket.on('account:xp', (x: Omit<XpNews, 'at'>) => {
   xpNews = { ...x, at: Date.now() };
-  if (me) set({ ...me, level: x.after.level });
+  if (me) set({ ...me, level: x.after.level, ...(x.stars ? { stars: x.stars.total } : {}) });
   xpListeners.forEach((l) => l());
 });
 
@@ -249,6 +261,8 @@ export function useXpBoost() {
 
 // An admin changed this account's XP.
 socket.on('account:level', (level: number) => { if (me) set({ ...me, level }); });
+// An admin changed this account's Stars.
+socket.on('account:stars', (stars: number) => { if (me) set({ ...me, stars }); });
 
 /** The XP the last game gave this account (null until a game ends while logged in). */
 export function useXpNews() {
