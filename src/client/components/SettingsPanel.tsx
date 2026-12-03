@@ -136,9 +136,8 @@ export function SettingsPanel({ s, onClose, only }: { s: PublicState; onClose: (
 
         <section>
           <h3>Reader <Info term="reader" /></h3>
-          {check('ownPace', 'Read at my own pace', 'no moving cursor; players only listen; press Done reading at the end', undefined, !isReader)}
-          {check('showTextToPlayers', 'Players follow along with the words', f.ownPace ? 'not at your own pace: players listen' : 'off = players only hear it', undefined, !isReader || !!f.ownPace)}
-          {!isReader && <p className="muted small">Only the reader chooses how the questions are read.</p>}
+          {check('showTextToPlayers', 'Players follow along with the words', `shown at the reading speed (${f.wpm} wpm); off = players only listen`, undefined, !isReader)}
+          {!isReader && <p className="muted small">Only the reader turns follow-along words on or off.</p>}
           {check('readerRules', 'Reader rules on answers', 'auto-check becomes a suggestion')}
         </section>
         </>)}

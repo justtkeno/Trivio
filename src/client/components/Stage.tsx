@@ -84,9 +84,7 @@ export function Stage({ s }: { s: PublicState }) {
   const buzz = (e?: { preventDefault(): void }) => {
     openKeyboard();
     if (!canBuzz || buzzing || !t) return;
-    // The lead-in before the first word: nothing to buzz on yet. At the reader's own pace the words never reach
-    // players, so a buzz can come at any point.
-    if (!t.revealed.length && !r.ownPace) { e?.preventDefault(); return; }
+    if (!t.revealed.length) { e?.preventDefault(); return; } // the lead-in before the first word: nothing to buzz on yet
     e?.preventDefault();
     setBuzzing(true);
     vibrate(25);
@@ -102,7 +100,7 @@ export function Stage({ s }: { s: PublicState }) {
       if (e.code === keys.buzz) {
         e.preventDefault();
         if (e.repeat) return; // holding the key down buzzes (or pauses) once
-        if (r.isReader && s.phase === 'reading' && t) { if (!r.ownPace) act('game:pause', !t.paused); }
+        if (r.isReader && s.phase === 'reading' && t) act('game:pause', !t.paused);
         else buzz();
       } else if (e.code === keys.next) {
         // Held down, the key would skip tossup after tossup; and a second press just after Next would skip the new one.
@@ -264,10 +262,6 @@ export function TossupCard({ s }: { s: PublicState }) {
   const t = s.tossup!;
   const ended = s.phase === 'tossupEnd' || s.phase === 'gameOver';
   const teleprompter = r.isReader && !ended && t.words;
-  // Own pace: nothing is greyed out ahead of a cursor; the reader taps a word to mark their place, or, while someone
-  // is answering, the word they had reached when the buzz came in.
-  const own = r.ownPace && !!teleprompter;
-  const placing = own && s.phase === 'buzz' && !!s.buzz;
   // The newest word read: the end of the text, or the reader's cursor. A state, not a ref, so the observer below
   // moves with it (the text can be hidden and shown again).
   const [newest, setNewest] = useState<HTMLSpanElement | null>(null);
@@ -335,19 +329,18 @@ export function TossupCard({ s }: { s: PublicState }) {
         <div className="listen">
           <div className="listen-icon"><Icon name="mic" /></div>
           <p>Listen to the reader{s.readerId ? ` (${s.players.find((p) => p.id === s.readerId)?.name})` : ''}. Buzz when you know it.</p>
-          {!r.ownPace && <div className="progress"><div style={{ transform: `scaleX(${Math.min(1, t.revealed.length / Math.max(1, t.totalWords))})` }} /></div>}
-          <BuzzMap buzzes={t.buzzes} totalWords={t.totalWords} revealed={r.ownPace ? undefined : t.revealed.length} order={s.players.map((p) => p.id)} />
+          <div className="progress"><div style={{ transform: `scaleX(${Math.min(1, t.revealed.length / Math.max(1, t.totalWords))})` }} /></div>
+          <BuzzMap buzzes={t.buzzes} totalWords={t.totalWords} revealed={t.revealed.length} order={s.players.map((p) => p.id)} />
         </div>
       ) : (
         <p className={`qtext ${teleprompter ? 'prompter' : ''}`}>
           {words.map((w, i) => {
             const read = i < t.revealed.length;
             const inPower = t.powerIndex !== undefined && t.powerIndex !== null && i < t.powerIndex;
-            const cls = [teleprompter && !read && !own ? 'unread' : '', teleprompter && i === t.revealed.length - 1 ? 'cursor' : '', (ended || teleprompter) && inPower ? 'power' : '', !teleprompter ? 'w' : '', own ? 'markable' : ''].join(' ');
+            const cls = [teleprompter && !read ? 'unread' : '', teleprompter && i === t.revealed.length - 1 ? 'cursor' : '', (ended || teleprompter) && inPower ? 'power' : '', !teleprompter ? 'w' : ''].join(' ');
             return (
               <QWord key={i} w={w} cls={cls} markers={byWord.get(i) ?? NO_MARKERS} star={!!(ended || teleprompter) && t.powerIndex === i}
-                jumpTo={placing || (teleprompter && !read && s.phase === 'reading') ? i + 1 : 0} jumpEvent={placing ? 'reader:markBuzz' : 'game:revealTo'}
-                newestRef={teleprompter && i === t.revealed.length - 1 ? setNewest : undefined} />
+                jumpTo={teleprompter && !read ? i + 1 : 0} newestRef={teleprompter && i === t.revealed.length - 1 ? setNewest : undefined} />
             );
           })}
           {(byWord.get(words.length) ?? NO_MARKERS).map((m, j) => <Marker key={`e${j}`} m={m} />)}
@@ -371,7 +364,6 @@ export function TossupCard({ s }: { s: PublicState }) {
         <div className="status"><span>Last chance to buzz</span><Countdown deadline={t.deadline} total={buzzWindowSeconds(s.settings)} frozen={s.paused} /></div>
       )}
       {s.phase === 'reading' && t.paused && <div className="status muted">Paused{r.isReader ? ` — press ${keyLabel(keys.buzz)} to resume` : ' by the reader'}</div>}
-      {placing && <div className="status muted">Tap the word you’d reached when {s.buzz!.playerName} buzzed, so powers and negs count right.</div>}
       {s.buzz && <BuzzStatus s={s} />}
       {ended && <EndSummary s={s} />}
       {ended && t.answerKey && t.answerKey.misses.length > 0 && <WhyWrong k={t.answerKey} />}
@@ -385,18 +377,17 @@ const NO_MARKERS: BuzzMarker[] = [];
  * One word of the question. Memoized: a new word arriving changes nothing about the words before it, so React
  * skips them instead of redoing the whole question for every word (which grew with each word of a long tossup).
  */
-const QWord = memo(function QWord({ w, cls, markers, star, jumpTo, jumpEvent = 'game:revealTo', newestRef }: {
+const QWord = memo(function QWord({ w, cls, markers, star, jumpTo, newestRef }: {
   w: string; cls: string; markers: BuzzMarker[]; star: boolean;
-  /** Reader: clicking a word moves the cursor to it, or places the buzz there (word number), 0 when it can't. */
+  /** Reader: clicking an unread word moves the cursor to it (word number), 0 when it can't. */
   jumpTo: number;
-  jumpEvent?: 'game:revealTo' | 'reader:markBuzz';
   newestRef?: (el: HTMLSpanElement | null) => void;
 }) {
   return (
     <span>
       {markers.map((m, j) => <Marker key={j} m={m} />)}
       {star && <span className="pmark">(*)</span>}
-      <span className={cls} onClick={jumpTo ? () => act(jumpEvent, jumpTo) : undefined} title={jumpTo ? (jumpEvent === 'reader:markBuzz' ? 'They buzzed here' : 'Jump the cursor here') : undefined}>{w}</span>{' '}
+      <span className={cls} onClick={jumpTo ? () => act('game:revealTo', jumpTo) : undefined} title={jumpTo ? 'Jump the cursor here' : undefined}>{w}</span>{' '}
       {newestRef && <span className="read-end" ref={newestRef} />}
     </span>
   );
@@ -565,7 +556,6 @@ function ReaderControls({ s }: { s: PublicState }) {
   const [wpm, setWpm] = useState(s.settings.wpm);
   // Lightning round with no reader shows each prompt all at once, so word-by-word controls don't apply.
   const instant = s.settings.source === 'lightning' && !roles(s).readerOnline;
-  const own = roles(s).ownPace;
   useEffect(() => setWpm(s.settings.wpm), [s.settings.wpm]);
   const [speedOpen, setSpeedOpen] = useState(false);
   const saveWpm = () => act('settings:update', { wpm });
@@ -573,12 +563,10 @@ function ReaderControls({ s }: { s: PublicState }) {
   if (!roles(s).isReader) {
     return (
       <div className="host-tools" role="toolbar" aria-label="Host controls">
-        {!own && (
-          <button className="btn ghost small icon" onClick={() => act('game:pause', !t.paused)} title={t.paused ? 'Resume reading' : 'Pause reading'} aria-label={t.paused ? 'Resume reading' : 'Pause reading'}>
-            <Icon name={t.paused ? 'play' : 'pause'} />
-          </button>
-        )}
-        {!instant && !own && (
+        <button className="btn ghost small icon" onClick={() => act('game:pause', !t.paused)} title={t.paused ? 'Resume reading' : 'Pause reading'} aria-label={t.paused ? 'Resume reading' : 'Pause reading'}>
+          <Icon name={t.paused ? 'play' : 'pause'} />
+        </button>
+        {!instant && (
           <>
             <button className="btn ghost small icon" onClick={() => act('game:revealTo', t.revealed.length + 1)} disabled={t.revealed.length >= t.totalWords} title={`Next word (${keyLabel(keys.nextWord)})`} aria-label="Next word">
               <Icon name="next" />
@@ -593,17 +581,6 @@ function ReaderControls({ s }: { s: PublicState }) {
         <button className="btn ghost small icon" onClick={() => act('game:next', stepOf(s))} title={`Skip this tossup (${keyLabel(keys.next)})`} aria-label="Skip this tossup">
           <Icon name="skip" />
         </button>
-      </div>
-    );
-  }
-  const done = t.revealed.length >= t.totalWords;
-  if (own) {
-    return (
-      <div className="reader-controls">
-        <button className="btn primary" onClick={() => act('game:revealTo', t.totalWords)} disabled={done || !!s.buzz}>{done ? 'Last chance to buzz…' : 'Done reading'}</button>
-        <button className="btn ghost" onClick={() => act('game:next', stepOf(s))}>Skip <kbd>{keyLabel(keys.next)}</kbd></button>
-        {!done && <span className="muted small own-pace-hint">Read at your own pace. Tap a word to mark your place.</span>}
-        <ReadingMode s={s} compact />
       </div>
     );
   }

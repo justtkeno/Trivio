@@ -36,14 +36,8 @@ export interface Settings {
   bonusPartValue: number;
   source: SourceKind;
   filters: Filters;
-  /** Only matters when someone holds the reader seat: players follow along with the words on screen. Only the reader changes it. */
+  /** Only matters when someone holds the reader seat: players follow along with the words, at the reading speed. Only the reader changes it. */
   showTextToPlayers: boolean;
-  /**
-   * Only matters when someone holds the reader seat: the reader reads at their own pace instead of keeping up with a
-   * moving cursor. Players only listen (no words on screen) and the reader presses Done reading at the end.
-   * Only the reader changes it. Missing in rooms saved before it existed (= off).
-   */
-  ownPace?: boolean;
   /** When a reader is present, the reader rules on answers (auto-check is a suggestion). */
   readerRules: boolean;
   /** No reader: between tossups, players vote on the next tossup's category. */
@@ -70,7 +64,6 @@ export const DEFAULT_SETTINGS: Settings = {
   source: 'qbreader',
   filters: { categories: [], subcategories: [], topics: [], difficulties: [] },
   showTextToPlayers: false,
-  ownPace: false,
   readerRules: true,
   topicVote: false,
   gameLength: 0,

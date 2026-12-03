@@ -28,8 +28,6 @@ export function roles(s: PublicState) {
     /** Daily challenge or survival: fixed settings, solo, nothing that changes a score. */
     fixed: !!s.daily || !!s.survival,
     canDirect: readerOnline ? isHost || isReader : true,
-    /** The reader reads at their own pace: no moving cursor, players only listen. */
-    ownPace: readerOnline && !!s.settings.ownPace,
   };
 }
 

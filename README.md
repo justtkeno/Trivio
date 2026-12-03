@@ -86,10 +86,7 @@ Anyone can click **Be the reader** in the lobby. The reader:
 - can open **Review** to go back over previous questions before continuing
 - runs the room like the host: **📚 Change questions** on the Up next card switches the source, categories, subcategories or difficulty mid-match (the current tossup finishes, the next one uses the new questions, and chat tells everyone), and in the lobby the reader can add, rename and remove teams, move players between teams, pick captains, and hand the reader seat to someone else
 
-The reader picks how they read (in the lobby, in their controls while reading, or under Room settings → Reader). Only the reader can change these, at any time, even mid-question:
-
-- **With cursor** (the default): the cursor moves at the set speed and the reader reads along with it. **Players follow along with the words** shows the words on players' screens as they're read; off, players just listen.
-- **Own pace**: no moving cursor. The reader reads as fast or slow as they like and presses **Done reading** at the end, which starts the last chance to buzz. Players only listen (the words never reach their screens) and can buzz at any point. A buzz lands where the reader last tapped in the question; while someone answers, the reader can tap the word they had reached so powers and negs come out right. With nothing marked, a buzz counts as after the (*) and before the end. Bots can't hear, so they buzz on what the reader has marked or after Done reading. If the reader drops, the app reads on its own as usual.
+By default players don't see the text while the reader reads (they listen). The reader can turn on **Players follow along with the words** (in the lobby, in their controls while reading, or under Room settings → Reader), and the words then appear on players' screens at the reader's speed, along with the cursor. Only the reader can turn it on or off, at any time, even mid-question.
 
 ### Managing players
 
