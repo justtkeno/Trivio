@@ -22,7 +22,7 @@ import { Rulings } from './Rulings';
 import { AnimatedScore, Scoreboard } from './Scoreboard';
 import { SettingsPanel } from './SettingsPanel';
 import { Stage } from './Stage';
-import { Summary } from './Summary';
+import { Summary, useVictoryJingle } from './Summary';
 import { act, playingTeams, roles, toast } from './util';
 import { keyLabel, useKeyBindings } from '../keys';
 import { SendFeedback } from './SendFeedback';
@@ -60,6 +60,7 @@ export function RoomView({ state: s, chat, connected, fresh, onRename, onLeave, 
   const [leaving, setLeaving] = useState(false);
   const [tab, setTab] = useState<Tab>('board');
   const flash = useFeedback(s);
+  useVictoryJingle(s);
   const buzzFlash = useBuzzFlash(s);
   const achievement = useAchievements(s);
   const midGame = s.phase !== 'lobby' && s.phase !== 'gameOver';

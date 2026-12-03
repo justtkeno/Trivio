@@ -8,8 +8,9 @@ import {
 } from '../../shared/accounts';
 import {
   AVATAR_FRAMES, BADGES, BADGE_BY_ID, PROFILE_COLORS, VISIBILITIES, badgesFor, cleanGrantedTitles, titleName, titleOptions, cleanPinned, colorById, earnedIds, frameById, isColor, isFrame, isUnlocked,
-  lookFor, rewardLevel, unlockHint, type Reward, type Visibility,
+  lookFor, rewardLevel, shopItem, unlockHint, type Reward, type Visibility,
 } from '../../shared/profile';
+import { XP_PER_STARTING_STAR, isJingle, isSoloGame, ownedJingle, starsForGame, shopKey } from '../../shared/stars';
 import { MAX_LEVEL, levelFor, unlockedBetween, xpAtLevel, xpForGame, type LevelInfo } from '../../shared/levels';
 import { cleanPresets } from '../../shared/presets';
 import type { Mailer } from './mailer';
@@ -35,10 +36,20 @@ const levelOf = (u: User) => rewardLevel(u);
 const XP_ADMIN_MAX = 10_000_000;
 
 /** Who a socket is logged in as, with their level and picture for the rooms they join. */
-export interface SocketAccount { id: string; username: string; admin: boolean; title?: string; level?: number; pic?: string }
+export interface SocketAccount { id: string; username: string; admin: boolean; title?: string; level?: number; pic?: string; jingle?: string }
 
 /** XP one account got from a finished game. */
-export interface XpGain { accountId: string; gained: number; before: LevelInfo; after: LevelInfo; unlocked: string[]; boost?: number }
+export interface XpGain {
+  accountId: string; gained: number; before: LevelInfo; after: LevelInfo; unlocked: string[]; boost?: number;
+  /** Stars this game paid, the balance after, and whether the 24-hour solo limit cut them. */
+  stars?: { gained: number; total: number; capped?: boolean };
+}
+
+/** The most stars an admin can give or take at once. */
+const STARS_ADMIN_MAX = 1_000_000;
+/** How far back the solo limit looks, and how many recent games it reads to find them. */
+const SOLO_WINDOW_MS = 24 * 3600_000;
+const SOLO_GAMES_READ = 300;
 
 const LEVEL_REWARDS = [
   ...PROFILE_COLORS.map((r) => ({ ...r, kind: 'color' })),
@@ -140,7 +151,8 @@ const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt
 
 export function toMe(u: User): Me {
   return { id: u.id, username: u.username, displayName: u.displayName, bio: u.bio, createdAt: u.createdAt, admin: isAdmin(u), ...(isAdmin(u) ? { adminLocked } : {}), settings: u.settings,
-    visibility: u.visibility ?? 'public', pinned: cleanPinned(u.pinned), ...lookFor(u), email: u.email, emailVerified: !!u.email && !!u.emailVerified, usernameChangedAt: u.usernameChangedAt ?? null, title: u.title ?? null, presets: u.presets ?? [] };
+    visibility: u.visibility ?? 'public', pinned: cleanPinned(u.pinned), ...lookFor(u), email: u.email, emailVerified: !!u.email && !!u.emailVerified, usernameChangedAt: u.usernameChangedAt ?? null, title: u.title ?? null, presets: u.presets ?? [],
+    stars: u.stars ?? 0, owned: u.owned ?? [], jingle: ownedJingle(u.jingle, u.owned) };
 }
 
 /** Tiny in-memory limiter for login/signup attempts, per IP. */
@@ -265,7 +277,7 @@ export class Accounts {
     return (await this.store.searchUsers(q, 25)).map((u) => ({
       id: u.id, username: u.username, displayName: u.displayName, createdAt: u.createdAt, admin: isAdmin(u),
       email: !!u.email, emailVerified: !!u.email && !!u.emailVerified, usernameChangedAt: u.usernameChangedAt ?? null,
-      xp: u.xp ?? null, level: u.xp != null ? levelFor(u.xp).level : null,
+      xp: u.xp ?? null, level: u.xp != null ? levelFor(u.xp).level : null, stars: u.stars ?? null,
     }));
   }
 
@@ -298,6 +310,8 @@ export class Accounts {
 
   /** The XP boost on an account right now (1 when none), set by the server from `Boosts`. */
   boostFor?: (accountId: string) => number;
+  /** Called after someone picks a victory jingle, so the rooms they sit in play the new one. */
+  onJingle?: (accountId: string, jingle: string | null) => void;
   /** Called after an admin changes someone's XP, so their open screens and rooms show the new level. */
   onLevel?: (accountId: string, level: number) => void;
   /** Called after a username change, so other stores (leaderboards, live rooms) can follow. Never throws to the caller. */
@@ -342,6 +356,16 @@ export class Accounts {
     return u.xp;
   }
 
+  /**
+   * Stars of an account. The first time, it starts with one star per XP_PER_STARTING_STAR XP already earned, so
+   * players from before stars existed don't start at zero.
+   */
+  async starsOf(u: User): Promise<number> {
+    if (u.stars != null) return u.stars;
+    u.stars = await this.store.initStars(u.id, Math.floor((await this.xpOf(u)) / XP_PER_STARTING_STAR));
+    return u.stars;
+  }
+
   /** The account a request's session cookie belongs to. */
   private async userFrom(cookieHeader: string | undefined): Promise<User | null> {
     if (!this.ready) return null;
@@ -372,7 +396,8 @@ export class Accounts {
       // The equipped title, level and picture ride along into rooms (a reconnect picks up new ones).
       this.titleOf(u).catch(() => null).then((title) => {
         const { level, pic } = lookFor(u);
-        this.sockets.set(socket, { id: u.id, username: u.username, admin: isAdmin(u), ...(title ? { title } : {}), ...(level ? { level } : {}), ...(pic ? { pic } : {}) });
+        const jingle = ownedJingle(u.jingle, u.owned);
+        this.sockets.set(socket, { id: u.id, username: u.username, admin: isAdmin(u), ...(title ? { title } : {}), ...(level ? { level } : {}), ...(pic ? { pic } : {}), ...(jingle ? { jingle } : {}) });
         next();
       });
     }, () => next());
@@ -391,6 +416,7 @@ export class Accounts {
         const m = this.boostFor?.(e.accountId) ?? 1;
         return m > 1 ? { ...e, game: { ...e.game, xpBoost: m } } : e;
       });
+      entries = await this.payStars(entries);
       await this.store.addGames(entries.map((e) => ({ userId: e.accountId, game: e.game })));
     } catch (e) {
       console.error('Could not save game results:', e);
@@ -409,11 +435,53 @@ export class Accounts {
           total = await this.xpOf(u);
         }
         const before = levelFor(total - n), after = levelFor(total);
-        const boost = Math.max(1, ...entries.filter((e) => e.accountId === accountId).map((e) => e.game.xpBoost ?? 1));
-        out.push({ accountId, gained: n, before, after, unlocked: unlockedBetween(before.level, after.level, LEVEL_REWARDS), ...(boost > 1 ? { boost } : {}) });
+        const mine = entries.filter((e) => e.accountId === accountId);
+        const boost = Math.max(1, ...mine.map((e) => e.game.xpBoost ?? 1));
+        const starGain = mine.reduce((k, e) => k + (e.game.stars ?? 0), 0);
+        const starTotal = starGain ? await this.store.addStars(accountId, starGain) : (await this.store.userById(accountId))?.stars ?? null;
+        const capped = mine.some((e) => this.cappedGames.has(e.game));
+        out.push({
+          accountId, gained: n, before, after, unlocked: unlockedBetween(before.level, after.level, LEVEL_REWARDS), ...(boost > 1 ? { boost } : {}),
+          ...(starTotal != null ? { stars: { gained: starGain, total: starTotal, ...(capped ? { capped: true } : {}) } } : {}),
+        });
       } catch (e) {
         console.error('Could not add XP:', e);
       }
+    }
+    return out;
+  }
+
+  /** Games whose stars the solo limit cut (for the "solo limit reached" note on the results). */
+  private cappedGames = new WeakSet<GameRecord>();
+
+  /**
+   * Works out each game's stars (`game.stars`), after the 24-hour solo limit. Sets up the starting balance first,
+   * so a first game doesn't count twice (once in the starting balance from XP, once on its own).
+   */
+  private async payStars(entries: { accountId: string; game: GameRecord }[]) {
+    const soloSoFar = new Map<string, number>();
+    const out: typeof entries = [];
+    for (const e of entries) {
+      let so = soloSoFar.get(e.accountId);
+      if (so === undefined) {
+        so = 0;
+        try {
+          const u = await this.store.userById(e.accountId);
+          if (u) await this.starsOf(u);
+          if (isSoloGame(e.game)) {
+            const since = Date.now() - SOLO_WINDOW_MS;
+            for (const g of await this.store.games(e.accountId, SOLO_GAMES_READ)) if (g.at >= since && isSoloGame(g)) so += g.stars ?? 0;
+          }
+        } catch (err) {
+          console.error('Could not read recent games for stars:', err);
+        }
+      }
+      const { stars, capped } = starsForGame(e.game, so);
+      if (isSoloGame(e.game)) so += stars;
+      soloSoFar.set(e.accountId, so);
+      const game = { ...e.game, stars };
+      if (capped) this.cappedGames.add(game);
+      out.push({ ...e, game });
     }
     return out;
   }
@@ -561,7 +629,7 @@ export class Accounts {
 
     r.get('/me', wrap(async (req, res) => {
       const u = await this.userFrom(req.headers.cookie);
-      if (u) await this.xpOf(u);
+      if (u) await this.starsOf(u);
       // `email` tells the app whether to offer Forgot password and confirmation links at all.
       res.json({ user: u ? toMe(u) : null, email: this.emailReady(req) });
     }));
@@ -629,6 +697,7 @@ export class Accounts {
         return res.status(409).json({ error: nameTaken ? 'That username is taken.' : 'That email is already on another account.' });
       }
       user.xp = await this.store.initXp(user.id, 0);
+      user.stars = await this.store.initStars(user.id, 0);
       await this.startSession(req, res, user.id);
       this.confirmLater(user, req);
       res.json({ user: toMe(user) });
@@ -641,7 +710,7 @@ export class Accounts {
       const password = String(req.body?.password ?? '');
       const u = !username ? null : username.includes('@') ? await this.store.userByEmail(username) : await this.store.userByName(username);
       if (!u || !(await verifyPassword(password, u.passwordHash))) return res.status(401).json({ error: 'Wrong username or password.' });
-      await this.xpOf(u);
+      await this.starsOf(u);
       await this.startSession(req, res, u.id);
       res.json({ user: toMe(u) });
     }));
@@ -689,10 +758,10 @@ export class Accounts {
       const wanted: Reward[] = [];
       if ('color' in b) { patch.color = b.color; wanted.push(colorById(b.color)); }
       if ('frame' in b) { patch.frame = b.frame; wanted.push(frameById(b.frame)); }
-      if (wanted.some((r) => r.badge || r.level)) {
+      if (wanted.some((r) => r.badge || r.level || r.price)) {
         await this.xpOf(u);
         const earned = await this.earnedBadges(u);
-        const locked = wanted.find((r) => !isUnlocked(r, earned, rewardLevel(u)));
+        const locked = wanted.find((r) => !isUnlocked(r, earned, rewardLevel(u), u.owned));
         if (locked) return res.status(403).json({ error: `${unlockHint(locked)} to unlock ${locked.name}.` });
       }
       if ('title' in b) {
@@ -702,9 +771,33 @@ export class Accounts {
         }
         patch.title = key;
       }
+      if ('jingle' in b) {
+        const j = b.jingle ? String(b.jingle) : null;
+        if (j && (!isJingle(j) || !u.owned?.includes(shopKey('jingle', j)))) return res.status(403).json({ error: 'Buy that jingle in the Shop first.' });
+        patch.jingle = j;
+      }
       await this.store.updateUser(u.id, patch);
+      if ('jingle' in patch && (patch.jingle ?? null) !== ownedJingle(u.jingle, u.owned)) this.onJingle?.(u.id, patch.jingle ?? null);
       if (patch.email) this.confirmLater({ ...u, ...patch }, req);
       res.json({ user: toMe({ ...u, ...patch }) });
+    }));
+
+    // ---------- the Shop ----------
+
+    /** Buy a Shop item with stars: { item: 'frame:orbit' }. Bought items are kept for good. */
+    r.post('/me/shop/buy', wrap(async (req, res) => {
+      const u = await this.userFrom(req.headers.cookie);
+      if (!u) return res.status(401).json({ error: 'Log in to buy things in the Shop.' });
+      const item = shopItem(req.body?.item);
+      if (!item) return res.status(400).json({ error: 'That isn’t in the Shop.' });
+      if (u.owned?.includes(item.key)) return res.status(409).json({ error: `You already have ${item.name}.` });
+      const have = await this.starsOf(u);
+      const left = await this.store.buy(u.id, item.key, item.price);
+      if (left == null) {
+        return res.status(have < item.price ? 402 : 409).json({ error: have < item.price ? `${item.name} costs ${item.price} stars. You have ${have}.` : `You already have ${item.name}.` });
+      }
+      console.log(`@${u.username} bought ${item.key} for ${item.price} stars`);
+      res.json({ user: toMe({ ...u, stars: left, owned: [...(u.owned ?? []), item.key] }) });
     }));
 
     // ---------- account settings: username, password ----------
@@ -926,6 +1019,20 @@ export class Accounts {
       this.onLevel?.(u.id, after.level);
       console.log(`Admin @${me.username} set @${u.username} to ${xp} XP (level ${before.level} → ${after.level})`);
       res.json({ ok: true, levelInfo: after });
+    }));
+
+    /** Give or take away stars (admins included, yourself too): { add } (negative takes away, never below 0). */
+    r.post('/admin/users/:username/stars', wrap(async (req, res) => {
+      const me = await this.userFrom(req.headers.cookie);
+      if (!me || !isAdmin(me)) return res.status(403).json({ error: 'Admins only.' });
+      const u = await this.store.userByName(String(req.params.username));
+      if (!u) return res.status(404).json({ error: 'No player with that username.' });
+      const add = Math.trunc(Number(req.body?.add));
+      if (!Number.isFinite(add) || add === 0 || Math.abs(add) > STARS_ADMIN_MAX) return res.status(400).json({ error: `Pick an amount between 1 and ${STARS_ADMIN_MAX.toLocaleString('en-US')}.` });
+      await this.starsOf(u);
+      const stars = (await this.store.addStars(u.id, add)) ?? 0;
+      console.log(`Admin @${me.username} ${add > 0 ? 'gave' : 'took'} ${Math.abs(add)} stars ${add > 0 ? 'to' : 'from'} @${u.username} (now ${stars})`);
+      res.json({ ok: true, stars });
     }));
 
     /** Give or take back titles (special ones like Developer or VIP, or custom text). Admins included, yourself too: titles are cosmetic. */

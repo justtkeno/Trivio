@@ -6,6 +6,7 @@ import {
   type Reward, type Visibility, SPECIAL_TITLES, TITLE_MAX, BADGES, type TitleOption,
 } from '../../shared/profile';
 import { LEVEL_TITLES, MAX_LEVEL, MILESTONES, xpAtLevel, type LevelInfo } from '../../shared/levels';
+import { STAR } from '../../shared/stars';
 import { adminDeleteAccount, adminRemoveAvatar, adminResetProfile, adminSetBadges, adminSetTitles, adminUnlockBadges, fetchProfile, fetchTitles, removeAvatar, updateMe, useAccount } from '../account';
 import { SettingsMenu } from './AppSettings';
 import { PhotoPicker } from './PhotoPicker';
@@ -19,6 +20,7 @@ import { AccountBar, Avatar, CreatorBadge, LevelChip, TitleTag, tint } from './A
 import { FriendButton, FriendsTab, InviteBanner } from './Friends';
 import { Marks } from './Daily';
 import { Icon } from './Icon';
+import { Shop } from './Shop';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -32,9 +34,11 @@ const when = (t: number) => {
   return new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
 };
 
-type ProfileTab = 'overview' | 'stats' | 'badges' | 'history';
+type ProfileTab = 'overview' | 'stats' | 'badges' | 'history' | 'shop';
 const PROFILE_TABS: [ProfileTab, string][] = [['overview', 'Overview'], ['stats', 'Stats'], ['badges', 'Badges'], ['history', 'History']];
-const tabFromHash = (): ProfileTab => (PROFILE_TABS.find(([t]) => `#${t}` === location.hash)?.[0] ?? 'overview');
+/** Your own profile also has the Shop. */
+const MY_TABS: [ProfileTab, string][] = [...PROFILE_TABS, ['shop', 'Shop']];
+const tabFromHash = (): ProfileTab => (MY_TABS.find(([t]) => `#${t}` === location.hash)?.[0] ?? 'overview');
 
 /** No finished games yet: says where stats will come from, with a Play button on your own profile. */
 function NoGames({ p, mine }: { p: ProfileView; mine: boolean }) {
@@ -67,6 +71,9 @@ export function Profile({ username }: { username: string }) {
   useEffect(() => { document.title = p ? `${p.displayName} (@${p.username}) · Trivio` : 'Trivio'; }, [p]);
 
   const mine = !!me && !!p && me.username.toLowerCase() === p.username.toLowerCase();
+  const tabs = mine ? MY_TABS : PROFILE_TABS;
+  // The Shop is only on your own profile: anyone else's opens on Overview.
+  const shown: ProfileTab = tab === 'shop' && !mine ? 'overview' : tab;
   const look = (editing && preview) || p;
   const headTint = tint(look?.color);
 
@@ -109,11 +116,11 @@ export function Profile({ username }: { username: string }) {
             ) : (
             <>
             <div className="settings-tabs profile-tabs" role="tablist" aria-label="Profile sections">
-              {PROFILE_TABS.map(([t, label]) => (
-                <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => pickTab(t)}>{label}</button>
+              {tabs.map(([t, label]) => (
+                <button key={t} role="tab" aria-selected={shown === t} className={shown === t ? 'on' : ''} onClick={() => pickTab(t)}>{label}</button>
               ))}
             </div>
-            {tab === 'overview' && (
+            {shown === 'overview' && (
               <>
                 <Pinned p={p} color={look!.color} mine={mine} onEdit={() => setEditing(true)} />
                 <Levels p={p} mine={mine} />
@@ -125,15 +132,16 @@ export function Profile({ username }: { username: string }) {
                 )}
               </>
             )}
-            {tab === 'stats' && (
+            {shown === 'stats' && (
               <>
                 {p.totals.games === 0 ? <NoGames p={p} mine={mine} /> : <><Tiles p={p} /><Subjects p={p} /></>}
                 {p.daily && <DailySection d={p.daily} />}
                 {p.survival && <SurvivalSection sv={p.survival} />}
               </>
             )}
-            {tab === 'badges' && <Badges p={p} mine={mine} />}
-            {tab === 'history' && (p.recent.length ? <Recent games={p.recent} /> : <NoGames p={p} mine={mine} />)}
+            {shown === 'badges' && <Badges p={p} mine={mine} />}
+            {shown === 'history' && (p.recent.length ? <Recent games={p.recent} /> : <NoGames p={p} mine={mine} />)}
+            {shown === 'shop' && <Shop onLook={(l) => setP({ ...p, ...l })} />}
             {me?.admin && !mine && !p.admin && <AdminCard p={p} onChange={setP} onDeleted={() => setDeleted(true)} />}
             {me?.admin && <AdminTitles p={p} onChange={setP} />}
             </>
@@ -165,9 +173,10 @@ function LockIcon() {
   return <svg className="lock" viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path fill="currentColor" d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2h.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zm1.6 0h3.8V5a1.9 1.9 0 0 0-3.8 0z" /></svg>;
 }
 
-/** What unlocks a reward (a badge or a level), for locked options. */
+/** What unlocks a reward (a badge, a level or the Shop), for locked options. */
 function unlockText(r: Reward) {
   if (r.level) return `${r.name} unlocks at level ${r.level}.`;
+  if (r.price) return `${r.name} is in the Shop (your profile → Shop) for ${r.price} ${STAR}.`;
   const b = BADGE_BY_ID.get(r.badge ?? '');
   return b ? `${r.name} unlocks with the ${b.icon} ${b.name} badge (${b.desc.charAt(0).toLowerCase()}${b.desc.slice(1)}).` : r.name;
 }
@@ -235,6 +244,7 @@ function EditProfile({ p, onDone, onPreview, onPic }: { p: PublicProfile; onDone
   useEffect(() => onPreview({ color, frame }), [color, frame]);
   const [picBusy, setPicBusy] = useState(false);
   const { me } = useAccount();
+  const owned = me?.owned ?? [];
   // A new picture shows at once (the account store has its address).
   useEffect(() => { if (me && me.username === p.username && me.pic !== p.pic) onPic(me.pic); }, [me?.pic]);
   const [bio, setBio] = useState(p.bio);
@@ -298,7 +308,7 @@ function EditProfile({ p, onDone, onPreview, onPic }: { p: PublicProfile; onDone
         <span>Profile color <span className="muted">· {colorById(color).name}</span></span>
         <div className="reward-picker" role="radiogroup" aria-label="Profile color">
           {PROFILE_COLORS.map((c) => {
-            const open = isUnlocked(c, earned, level);
+            const open = isUnlocked(c, earned, level, owned);
             const t = tint(c.id, true);
             return (
               <button key={c.id} type="button" role="radio" aria-checked={color === c.id} aria-disabled={!open}
@@ -316,7 +326,7 @@ function EditProfile({ p, onDone, onPreview, onPic }: { p: PublicProfile; onDone
         <span>Avatar frame <span className="muted">· {frameById(frame).name}</span></span>
         <div className="reward-picker" role="radiogroup" aria-label="Avatar frame">
           {AVATAR_FRAMES.map((f) => {
-            const open = isUnlocked(f, earned, level);
+            const open = isUnlocked(f, earned, level, owned);
             return (
               <button key={f.id} type="button" role="radio" aria-checked={frame === f.id} aria-disabled={!open}
                 className={`frame-opt ${frame === f.id ? 'on' : ''} ${open ? '' : 'locked'}`}
@@ -328,7 +338,7 @@ function EditProfile({ p, onDone, onPreview, onPic }: { p: PublicProfile; onDone
             );
           })}
         </div>
-        {hint?.kind === 'frame' ? <span className="reward-hint small"><Icon name="lock" /> {hint.text}</span> : <span className="muted small">Earn badges and level up to unlock more colors and frames.</span>}
+        {hint?.kind === 'frame' ? <span className="reward-hint small"><Icon name="lock" /> {hint.text}</span> : <span className="muted small">Earn badges, level up or buy them in the Shop with stars to unlock more colors and frames.</span>}
       </div>
       <div className="field">
         <span>Title <span className="muted">· shown with your name on your profile and in games</span></span>

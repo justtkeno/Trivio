@@ -139,3 +139,37 @@ function buzz(a: AudioContext, mine: boolean) {
       break;
   }
 }
+
+// ---------- victory jingles (bought in the Shop, shared/stars.ts JINGLES) ----------
+
+/** One note: frequency, start, length (seconds), wave, loudness. */
+type Note = [number, number, number, OscillatorType?, number?];
+const C4 = 261.63, E4 = 329.63, G4 = 392, C5 = 523.25, E5 = 659.25, F5 = 698.46, G5 = 783.99, A5 = 880,
+  C6 = 1046.5, D6 = 1174.66, E6 = 1318.51, G6 = 1567.98, C7 = 2093;
+
+/** Short and soft on purpose: about a second and a half, quieter than a correct-answer chime at its peak. */
+const JINGLE_NOTES: Record<string, Note[]> = {
+  // A bell arpeggio, each note left to ring.
+  chimes: [[C6, 0, 0.7, 'sine', 0.035], [E6, 0.12, 0.7, 'sine', 0.032], [G6, 0.24, 0.8, 'sine', 0.03], [C7, 0.36, 1.1, 'sine', 0.026]],
+  // Four bright notes, the last one held over a soft chord.
+  fanfare: [[G4, 0, 0.13, 'triangle', 0.07], [C5, 0.13, 0.13, 'triangle', 0.07], [E5, 0.26, 0.13, 'triangle', 0.07], [G5, 0.39, 0.75, 'triangle', 0.07],
+    [C5, 0.39, 0.75, 'sine', 0.03], [E5, 0.39, 0.75, 'sine', 0.025]],
+  // A little wind-up melody, high and plucked.
+  musicbox: [[E6, 0, 0.35, 'sine', 0.035], [C6, 0.16, 0.35, 'sine', 0.035], [G5, 0.32, 0.35, 'sine', 0.035], [C6, 0.48, 0.35, 'sine', 0.035],
+    [D6, 0.64, 0.35, 'sine', 0.035], [E6, 0.8, 0.35, 'sine', 0.035], [C7, 0.96, 0.8, 'sine', 0.025]],
+  // Level clear: a quick square-wave run up, then a held top note.
+  arcade: [[C5, 0, 0.08, 'square', 0.022], [E5, 0.07, 0.08, 'square', 0.022], [G5, 0.14, 0.08, 'square', 0.022], [C6, 0.21, 0.08, 'square', 0.022],
+    [E5, 0.32, 0.08, 'square', 0.022], [G5, 0.39, 0.08, 'square', 0.022], [C6, 0.46, 0.5, 'square', 0.022], [C4, 0.46, 0.5, 'triangle', 0.05]],
+  // A short brass-band flourish: da-da-da-daaa, then the octave.
+  march: [[C5, 0, 0.1, 'triangle', 0.07], [C5, 0.13, 0.1, 'triangle', 0.07], [C5, 0.26, 0.1, 'triangle', 0.07], [G5, 0.4, 0.4, 'triangle', 0.07],
+    [E4, 0.4, 0.4, 'triangle', 0.04], [F5, 0.82, 0.12, 'triangle', 0.06], [A5, 0.95, 0.12, 'triangle', 0.06],
+    [C6, 1.08, 0.7, 'triangle', 0.065], [E5, 1.08, 0.7, 'sine', 0.03], [G4, 1.08, 0.7, 'sine', 0.03]],
+};
+
+/** Plays a victory jingle (on this device's sound setting and volume). Unknown ids play nothing. */
+export function playJingle(id: string) {
+  const notes = JINGLE_NOTES[id];
+  const a = notes && audio();
+  if (!a) return;
+  for (const [f, at, len, type, vol] of notes) tone(a, f, at, len, type ?? 'sine', vol ?? 0.04);
+}

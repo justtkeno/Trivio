@@ -135,12 +135,26 @@ export async function logout() {
   reconnect();
 }
 
-export async function updateMe(patch: { displayName?: string; bio?: string; visibility?: Visibility; pinned?: string[]; color?: string; frame?: string; title?: string | null; email?: string; password?: string }) {
+export async function updateMe(patch: { displayName?: string; bio?: string; visibility?: Visibility; pinned?: string[]; color?: string; frame?: string; title?: string | null; jingle?: string | null; email?: string; password?: string }) {
   const { user } = await api<{ user: Me }>('/me', { method: 'PATCH', body: patch });
   set(user);
   // A changed title shows in rooms after the socket reconnects (it carries the account into rooms).
   if ('title' in patch) reconnect();
   return user;
+}
+
+/** Buys a Shop item ('jingle:fanfare', 'frame:orbit', 'color:sky') with stars. */
+export async function buyItem(item: string) {
+  const { user } = await api<{ user: Me }>('/me/shop/buy', { method: 'POST', body: { item } });
+  set(user);
+  return user;
+}
+
+/** Admin: give stars to an account (yours too), or take them away with a negative amount. */
+export async function adminGiveStars(username: string, add: number) {
+  const r = await api<{ ok: true; stars: number }>(`/admin/users/${encodeURIComponent(username)}/stars`, { method: 'POST', body: { add } });
+  if (me && me.username.toLowerCase() === username.toLowerCase()) set({ ...me, stars: r.stars });
+  return r;
 }
 
 /** The titles this account can equip (given by an admin, or earned with badges) and the one it wears. */
@@ -226,13 +240,17 @@ window.addEventListener('qb-settings', (e) => {
 
 // ---------- XP from the last finished game ----------
 
-export interface XpNews { gained: number; before: LevelInfo; after: LevelInfo; unlocked: string[]; boost?: number; at: number }
+export interface XpNews {
+  gained: number; before: LevelInfo; after: LevelInfo; unlocked: string[]; boost?: number; at: number;
+  /** Stars from the game, the balance after, and whether the 24-hour solo limit cut them. */
+  stars?: { gained: number; total: number; capped?: boolean };
+}
 let xpNews: XpNews | null = null;
 const xpListeners = new Set<() => void>();
 
 socket.on('account:xp', (x: Omit<XpNews, 'at'>) => {
   xpNews = { ...x, at: Date.now() };
-  if (me) set({ ...me, level: x.after.level });
+  if (me) set({ ...me, level: x.after.level, ...(x.stars ? { stars: x.stars.total } : {}) });
   xpListeners.forEach((l) => l());
 });
 

@@ -4,6 +4,7 @@
 
 import type { GameRecord, PublicProfile } from './accounts';
 import { LEVEL_TITLES, MAX_LEVEL, levelFor } from './levels';
+import { JINGLES, STAR, shopKey, type ShopKind } from './stars';
 
 export type Visibility = 'public' | 'friends' | 'private';
 export const VISIBILITIES: Visibility[] = ['public', 'friends', 'private'];
@@ -117,16 +118,19 @@ export function badgesFor(x: BadgeInput): BadgeState[] {
 }
 
 // ---------- rewards: profile colors and avatar frames ----------
-// Cosmetic only. Each one but the defaults is unlocked by a badge (earned, or granted by a site admin) or by
-// reaching a level. The server checks when a player picks one, and shows the default once it's locked again.
+// Cosmetic only. Each one but the defaults is unlocked by a badge (earned, or granted by a site admin), by
+// reaching a level, or by buying it with stars in the Shop (`price`). The server checks when a player picks one,
+// and shows the default once it's locked again.
 
 export interface Reward {
   id: string;
   name: string;
   /** The badge that unlocks it. */
   badge?: string;
-  /** The level that unlocks it. Neither: always available (the default). */
+  /** The level that unlocks it. */
   level?: number;
+  /** Stars it costs in the Shop. None of the three: always available (the default). */
+  price?: number;
 }
 
 /** An accent color: `light` for the light theme, `dark` for the dark theme (each reads well with that theme's accent ink). */
@@ -152,6 +156,13 @@ export const PROFILE_COLORS: ProfileColor[] = [
   { id: 'indigo', name: 'Indigo', light: '#3b5bdb', dark: '#91a7ff', level: 18 },
   { id: 'copper', name: 'Copper', light: '#a8571b', dark: '#f4a261', level: 25 },
   { id: 'lime', name: 'Lime', light: '#5c940d', dark: '#c0eb75', level: 35 },
+  // From the Shop
+  { id: 'sky', name: 'Sky', light: '#1c7ed6', dark: '#74c0fc', price: 150 },
+  { id: 'coral', name: 'Coral', light: '#e8590c', dark: '#ffa07a', price: 150 },
+  { id: 'olive', name: 'Olive', light: '#5f6b1f', dark: '#c3cf6b', price: 200 },
+  { id: 'navy', name: 'Navy ink', light: '#1b3a6b', dark: '#8fb3ef', price: 200 },
+  { id: 'sepia', name: 'Sepia', light: '#7a5230', dark: '#d9b38c', price: 250 },
+  { id: 'magenta', name: 'Magenta', light: '#a61e4d', dark: '#faa2c1', price: 250 },
 ];
 
 /** Rings and marks around the avatar, drawn in the player's color (`.frame-*` in accounts.css). */
@@ -170,6 +181,13 @@ export const AVATAR_FRAMES: Reward[] = [
   { id: 'laurel', name: 'Laurel', level: 30 },
   { id: 'prism', name: 'Prism', level: 40 },
   { id: 'crown', name: 'Crown', level: 50 },
+  // From the Shop
+  { id: 'pencil', name: 'Red pencil', price: 300 },
+  { id: 'dotted', name: 'Stamp', price: 300 },
+  { id: 'checker', name: 'Checkered', price: 400 },
+  { id: 'sunburst', name: 'Sunburst', price: 500 },
+  { id: 'orbit', name: 'Orbit', price: 650 },
+  { id: 'rosette', name: 'Rosette', price: 800 },
 ];
 
 const COLOR_BY_ID = new Map(PROFILE_COLORS.map((c) => [c.id, c]));
@@ -182,12 +200,26 @@ export const isFrame = (id: unknown): id is string => typeof id === 'string' && 
 /** Ids of the badges a player has. */
 export const earnedIds = (badges: BadgeState[]) => new Set(badges.filter((b) => b.earned).map((b) => b.id));
 
-/** True when the reward is free, its badge is among `earned`, or its level is reached. */
-export const isUnlocked = (r: Reward, earned: Set<string>, level = 1) =>
-  (!r.badge && !r.level) || (!!r.badge && earned.has(r.badge)) || (!!r.level && level >= r.level);
+/** The Shop key of a color or frame ('color:<id>' / 'frame:<id>'). */
+export const rewardKey = (r: Reward) => shopKey('light' in r ? 'color' : 'frame', r.id);
+
+/** True when the reward is free, its badge is among `earned`, its level is reached, or it was bought (`owned` keys). */
+export const isUnlocked = (r: Reward, earned: Set<string>, level = 1, owned?: readonly string[] | null) =>
+  (!r.badge && !r.level && !r.price) || (!!r.badge && earned.has(r.badge)) || (!!r.level && level >= r.level)
+  || (!!r.price && !!owned && owned.includes(rewardKey(r)));
 
 /** How the reward is unlocked, for a locked picker option. */
-export const unlockHint = (r: Reward) => (r.level ? `Reach level ${r.level}` : r.badge ? `Earn the ${BADGE_BY_ID.get(r.badge)?.name ?? r.badge} badge` : '');
+export const unlockHint = (r: Reward) => (r.level ? `Reach level ${r.level}` : r.badge ? `Earn the ${BADGE_BY_ID.get(r.badge)?.name ?? r.badge} badge` : r.price ? `Buy it in the Shop for ${r.price} ${STAR}` : '');
+
+/** Something the Shop sells, by its key ('jingle:fanfare', 'frame:orbit', 'color:sky'). */
+export interface ShopItem { key: string; kind: ShopKind; id: string; name: string; price: number }
+export const SHOP_ITEMS: ShopItem[] = [
+  ...JINGLES.map((j) => ({ key: shopKey('jingle', j.id), kind: 'jingle' as const, id: j.id, name: j.name, price: j.price })),
+  ...AVATAR_FRAMES.filter((f) => f.price).map((f) => ({ key: shopKey('frame', f.id), kind: 'frame' as const, id: f.id, name: f.name, price: f.price! })),
+  ...PROFILE_COLORS.filter((c) => c.price).map((c) => ({ key: shopKey('color', c.id), kind: 'color' as const, id: c.id, name: c.name, price: c.price! })),
+];
+const SHOP_BY_KEY = new Map(SHOP_ITEMS.map((i) => [i.key, i]));
+export const shopItem = (key: unknown) => (typeof key === 'string' ? SHOP_BY_KEY.get(key) ?? null : null);
 
 /** The profile picture's address; the version makes a new upload show at once despite caching. */
 export const picUrl = (username: string, version: number) => `/api/avatar/${encodeURIComponent(username.toLowerCase())}?v=${version.toString(36)}`;
@@ -196,13 +228,15 @@ export const picUrl = (username: string, version: number) => `/api/avatar/${enco
 export interface StoredLook {
   color?: string | null; frame?: string | null;
   username?: string; avatarAt?: number | null; xp?: number | null; grantedBadges?: string[] | null;
+  /** Shop items bought ('color:<id>', 'frame:<id>', 'jingle:<id>'). */
+  owned?: string[] | null;
 }
 
 /** The level rewards are judged by: an admin who unlocked every badge for someone unlocks every level reward too. */
 export const rewardLevel = (u: StoredLook) => (BADGES.every((b) => u.grantedBadges?.includes(b.id)) ? MAX_LEVEL : levelFor(u.xp ?? 0).level);
 
 /**
- * What to show: the stored color and frame if known (and, given `earned`, still unlocked by a badge or the level),
+ * What to show: the stored color and frame if known (and, given `earned`, still unlocked by a badge, the level or a purchase),
  * else the defaults. Adds the profile picture and level when the account has them.
  */
 export function lookFor(stored: StoredLook, earned?: Set<string>): { color: string; frame: string; pic?: string; level?: number } {
@@ -210,8 +244,8 @@ export function lookFor(stored: StoredLook, earned?: Set<string>): { color: stri
   const f = frameById(stored.frame);
   const lv = rewardLevel(stored);
   return {
-    color: !earned || isUnlocked(c, earned, lv) ? c.id : DEFAULT_COLOR,
-    frame: !earned || isUnlocked(f, earned, lv) ? f.id : DEFAULT_FRAME,
+    color: !earned || isUnlocked(c, earned, lv, stored.owned) ? c.id : DEFAULT_COLOR,
+    frame: !earned || isUnlocked(f, earned, lv, stored.owned) ? f.id : DEFAULT_FRAME,
     ...(stored.avatarAt && stored.username ? { pic: picUrl(stored.username, stored.avatarAt) } : {}),
     ...(stored.xp != null ? { level: levelFor(stored.xp).level } : {}),
   };

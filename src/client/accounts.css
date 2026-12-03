@@ -87,10 +87,59 @@ a.btn.primary { color: var(--accent-ink); }
 .avatar.frame-laurel { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='%23c99a2e'%3E%3Cpath d='M8 14.5c-3.6-.6-5.8-3.4-5.6-7.3.4.1.8.3 1.1.5-.1 3 1.6 5.2 4.5 5.8zM8 14.5c3.6-.6 5.8-3.4 5.6-7.3-.4.1-.8.3-1.1.5.1 3-1.6 5.2-4.5 5.8z'/%3E%3Cellipse cx='3.2' cy='4.6' rx='1' ry='1.9' transform='rotate(-20 3.2 4.6)'/%3E%3Cellipse cx='12.8' cy='4.6' rx='1' ry='1.9' transform='rotate(20 12.8 4.6)'/%3E%3Cellipse cx='4.6' cy='8.9' rx='.9' ry='1.7' transform='rotate(-50 4.6 8.9)'/%3E%3Cellipse cx='11.4' cy='8.9' rx='.9' ry='1.7' transform='rotate(50 11.4 8.9)'/%3E%3C/g%3E%3C/svg%3E"); }
 .avatar.frame-crown { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23d4a017' d='M1.5 4.5l3.4 3L8 2.5l3.1 5 3.4-3-1.4 8H2.9zM2.9 13.5h10.2V15H2.9z'/%3E%3C/svg%3E"); }
 
+/* Shop frames (bought with stars). */
+/* Red pencil: a hand-drawn loop, like a teacher circling a right answer. */
+.avatar.frame-pencil::before, .avatar.frame-pencil::after {
+  content: ''; position: absolute; inset: calc(-1 * (var(--gap) + var(--ring))); pointer-events: none;
+  border: var(--ring) solid var(--pencil); border-radius: 47% 53% 50% 46% / 52% 45% 55% 48%; transform: rotate(-9deg);
+}
+.avatar.frame-pencil::after { inset: calc(-1 * (var(--gap) + var(--ring) + .5px)); border-width: calc(var(--ring) * .6); opacity: .55; border-radius: 52% 46% 49% 54% / 46% 54% 47% 53%; transform: rotate(14deg); }
+/* Stamp: a dotted ring inside a thin one, like a rubber stamp. */
+.avatar.frame-dotted { box-shadow: 0 0 0 calc(var(--gap) + var(--ring) * 2 + 1px) var(--surface), 0 0 0 calc(var(--gap) + var(--ring) * 2 + 2px) var(--accent); }
+.avatar.frame-dotted::before {
+  content: ''; position: absolute; inset: calc(-1 * (var(--gap) + var(--ring) * 1.5)); border-radius: 50%; pointer-events: none;
+  border: calc(var(--ring) + .5px) dotted var(--accent);
+}
+/* Checkered, Sunburst and Orbit share the masked ring of the level frames. */
+.avatar.frame-checker::before, .avatar.frame-sunburst::before {
+  content: ''; position: absolute; border-radius: 50%; pointer-events: none;
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+}
+.avatar.frame-checker::before {
+  inset: calc(-1 * (var(--gap) + var(--ring) * 1.6)); padding: calc(var(--ring) * 1.6);
+  background: repeating-conic-gradient(var(--accent) 0 15deg, color-mix(in srgb, var(--accent) 18%, var(--surface)) 15deg 30deg);
+}
+.avatar.frame-sunburst::before {
+  inset: calc(-1 * (var(--gap) + var(--ring) * 2.6)); padding: calc(var(--ring) * 2.6);
+  background: repeating-conic-gradient(var(--accent) 0 6deg, transparent 6deg 20deg);
+}
+/* Orbit: a faint ring with one small moon going slowly round. */
+.avatar.frame-orbit { box-shadow: 0 0 0 var(--gap) var(--surface), 0 0 0 calc(var(--gap) + 1px) color-mix(in srgb, var(--accent) 45%, var(--surface)); }
+.avatar.frame-orbit::before {
+  content: ''; position: absolute; inset: calc(-1 * (var(--gap) + var(--ring) * 1.8)); border-radius: 50%; pointer-events: none;
+  background: radial-gradient(circle at 50% calc(var(--ring) * 1.8), var(--accent) 0 calc(var(--ring) * 1.5), transparent calc(var(--ring) * 1.5 + .6px));
+  animation: halo-turn 12s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) { .avatar.frame-orbit::before { animation: none; } }
+/* Rosette: a double ring and a prize ribbon on top right. */
+.avatar.frame-rosette {
+  box-shadow: 0 0 0 var(--gap) var(--surface), 0 0 0 calc(var(--gap) + var(--ring)) var(--accent),
+    0 0 0 calc(2 * var(--gap) + var(--ring)) var(--surface), 0 0 0 calc(2 * var(--gap) + var(--ring) + 1px) color-mix(in srgb, var(--accent) 55%, var(--surface));
+  --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M5.2 9.6L3.6 15.2l2.3-1 1.5 1.7.9-5.2zM10.8 9.6l1.6 5.6-2.3-1-1.5 1.7-.9-5.2z'/%3E%3Cg%3E%3Ccircle cx='8' cy='6.2' r='4.4'/%3E%3Ccircle cx='8' cy='1.6' r='1.3'/%3E%3Ccircle cx='11.3' cy='2.9' r='1.3'/%3E%3Ccircle cx='12.6' cy='6.2' r='1.3'/%3E%3Ccircle cx='11.3' cy='9.5' r='1.3'/%3E%3Ccircle cx='8' cy='10.8' r='1.3'/%3E%3Ccircle cx='4.7' cy='9.5' r='1.3'/%3E%3Ccircle cx='3.4' cy='6.2' r='1.3'/%3E%3Ccircle cx='4.7' cy='2.9' r='1.3'/%3E%3C/g%3E%3C/svg%3E");
+}
+.avatar.frame-rosette::before, .avatar.frame-rosette::after {
+  content: ''; position: absolute; top: calc(var(--mark) * -.42); right: calc(var(--mark) * -.42); width: var(--mark); height: var(--mark); pointer-events: none;
+}
+.avatar.frame-rosette::before { border-radius: 50%; background: var(--surface); }
+.avatar.frame-rosette::after { background: var(--accent); -webkit-mask: var(--glyph) center / 82% no-repeat; mask: var(--glyph) center / 82% no-repeat; }
+
 /* Pickers in the Edit form */
 .reward-picker { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 2px; }
 .reward-picker button { position: relative; display: grid; place-items: center; cursor: pointer; font: inherit; padding: 0; }
 .swatch { width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); }
+/* The accent picker's .swatch in styles.css (Game settings) paints --sw; profile colors paint their own accent. */
+.reward-picker .swatch { background: var(--accent); }
 .swatch.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
 .frame-opt { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
 .frame-opt .avatar { width: 24px; height: 24px; font-size: .72rem; --mark: 11px; }
@@ -440,3 +489,29 @@ a.creator-badge:hover { filter: brightness(1.1); }
 .home-boost { margin: -.2rem 0 .2rem; align-self: flex-start; }
 .abuse-form { display: flex; flex-direction: column; gap: .55rem; margin-bottom: .3rem; }
 .abuse-form .btn.primary { align-self: flex-start; }
+
+/* ---------- the Shop (own profile → Shop) ---------- */
+.star-balance { font-family: var(--mono); font-size: 1.35rem; font-weight: 600; color: var(--text); }
+.star-balance span { color: var(--pencil); }
+.shop-head h2, .shop-section h3 { margin: 0; }
+.shop-head p { margin: .35rem 0 0; }
+.shop-msg { color: var(--accent); }
+.shop-section > p { margin: .2rem 0 .5rem; }
+.shop-list { list-style: none; margin: .4rem 0 0; padding: 0; }
+.shop-row { display: flex; align-items: center; gap: .5rem; padding: .45rem 0; border-top: 1px solid var(--rule, var(--border)); min-height: 44px; }
+.shop-row:last-child { border-bottom: 1px solid var(--rule, var(--border)); }
+.shop-row .grow { min-width: 0; }
+.shop-play { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; flex: none; }
+.shop-play .ic { width: 16px; height: 16px; }
+.shop-grid { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: .5rem; }
+.shop-tile { display: flex; flex-direction: column; align-items: center; gap: .4rem; padding: .75rem .4rem .55rem; border: 1px solid var(--border); border-radius: var(--radius-sm, 4px); background: var(--surface); text-align: center; }
+.shop-tile.owned { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); }
+.shop-tile .avatar { width: 40px; height: 40px; font-size: 1.1rem; --ring: 2px; --gap: 2px; --mark: 15px; margin: 6px 0 2px; }
+.shop-swatch { width: 36px; height: 36px; margin: 6px 0 2px; border-radius: 50%; background: var(--accent); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%); }
+.shop-name { font-size: .88rem; line-height: 1.2; }
+.shop-price { font-family: var(--mono); white-space: nowrap; }
+.shop-in-use { display: inline-flex; align-items: center; gap: .25rem; color: var(--accent); white-space: nowrap; }
+.shop-in-use .ic { width: 14px; height: 14px; }
+.star-gain { flex-basis: 100%; }
+.star-gain b { font-family: var(--mono); }
+.jingle-note { margin: .25rem 0 0; text-align: center; }

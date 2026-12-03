@@ -152,6 +152,8 @@ export interface PublicPlayer {
   /** Signed-in players: their level and profile picture. */
   level?: number;
   pic?: string;
+  /** The victory jingle they bought (shared/stars.ts JINGLES): everyone in the room hears it when they win. */
+  jingle?: string;
   /** Round trip to the server in ms, measured by the server (online people only). Display only: it never changes a ruling. */
   ping?: number;
   /** The host, reader or an admin muted this player in chat. */

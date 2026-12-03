@@ -40,6 +40,12 @@ export interface User {
   avatarAt?: number | null;
   /** Total XP from saved games. Missing or null: not worked out yet (see Accounts.xpOf). */
   xp?: number | null;
+  /** Stars to spend. Missing or null: the starting balance isn't given yet (see Accounts.starsOf). */
+  stars?: number | null;
+  /** Shop items bought ('jingle:<id>', 'frame:<id>', 'color:<id>'). */
+  owned?: string[];
+  /** The victory jingle they picked (an owned jingle id), or null. */
+  jingle?: string | null;
 }
 
 /** A friend request from `from` to `to`; once accepted, the two are friends. */
@@ -59,7 +65,7 @@ export interface GameTotal {
   powers: number;
 }
 
-export type UserPatch = Partial<Pick<User, 'displayName' | 'bio' | 'settings' | 'visibility' | 'pinned' | 'grantedBadges' | 'color' | 'frame' | 'titles' | 'title' | 'email' | 'emailVerified' | 'passwordHash' | 'presets'>>;
+export type UserPatch = Partial<Pick<User, 'displayName' | 'bio' | 'settings' | 'visibility' | 'pinned' | 'grantedBadges' | 'color' | 'frame' | 'titles' | 'title' | 'email' | 'emailVerified' | 'passwordHash' | 'presets' | 'jingle'>>;
 
 /** Where accounts live. Postgres in production, a JSON file for local development and tests. */
 export interface AccountStore {
@@ -116,6 +122,15 @@ export interface AccountStore {
   usersWithoutXp(): Promise<string[]>;
   /** Admin: replace the total (null: work it out again from saved games next time). */
   setXp(userId: string, xp: number | null): Promise<void>;
+  /** Adds stars (negative takes away, never below 0). Does nothing while the balance isn't set yet. Returns the new balance, or null. */
+  addStars(userId: string, n: number): Promise<number | null>;
+  /** Sets the balance if it isn't set yet. Returns the balance now stored. */
+  initStars(userId: string, stars: number): Promise<number>;
+  /**
+   * Buys a Shop item in one step: takes `price` stars and adds `key` to what they own. Returns the new balance, or
+   * null when they can't afford it or already own it (nothing changes then).
+   */
+  buy(userId: string, key: string, price: number): Promise<number | null>;
   readonly kind: string;
 }
 
@@ -334,6 +349,27 @@ export class FileAccountStore implements AccountStore {
     u.xp = xp;
     this.save();
   }
+  async addStars(userId: string, n: number) {
+    const u = this.d.users.find((x) => x.id === userId);
+    if (!u || u.stars == null) return null;
+    u.stars = Math.max(0, u.stars + n);
+    this.save();
+    return u.stars;
+  }
+  async initStars(userId: string, stars: number) {
+    const u = this.d.users.find((x) => x.id === userId);
+    if (!u) return stars;
+    if (u.stars == null) { u.stars = stars; this.save(); }
+    return u.stars;
+  }
+  async buy(userId: string, key: string, price: number) {
+    const u = this.d.users.find((x) => x.id === userId);
+    if (!u || u.stars == null || u.stars < price || u.owned?.includes(key)) return null;
+    u.stars -= price;
+    u.owned = [...(u.owned ?? []), key];
+    this.save();
+    return u.stars;
+  }
 }
 
 // ---------- Postgres (production) ----------
@@ -358,6 +394,9 @@ ALTER TABLE users ADD COLUMN IF NOT EXISTS titles JSONB;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS title TEXT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_at BIGINT;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS xp BIGINT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS stars BIGINT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS owned JSONB;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS jingle TEXT;
 CREATE TABLE IF NOT EXISTS avatars (
   user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
   data BYTEA NOT NULL
@@ -404,6 +443,7 @@ interface UserRow {
   settings: Record<string, unknown> | null; created_at: string; visibility: Visibility | null; pinned: string[] | null; granted_badges: string[] | null;
   color: string | null; frame: string | null; email: string | null; email_verified: boolean | null; username_changed_at: string | null; presets: Preset[] | null;
   titles: string[] | null; title: string | null; avatar_at: string | null; xp: string | null;
+  stars: string | null; owned: string[] | null; jingle: string | null;
 }
 const fromRow = (r: UserRow | undefined): User | null => r ? {
   id: r.id, username: r.username, key: r.key, passwordHash: r.password_hash, displayName: r.display_name,
@@ -415,6 +455,7 @@ const fromRow = (r: UserRow | undefined): User | null => r ? {
   ...(r.username_changed_at ? { usernameChangedAt: Number(r.username_changed_at) } : {}),
   ...(r.presets ? { presets: r.presets } : {}),
   avatarAt: r.avatar_at == null ? null : Number(r.avatar_at), xp: r.xp == null ? null : Number(r.xp),
+  stars: r.stars == null ? null : Number(r.stars), owned: r.owned ?? [], jingle: r.jingle ?? null,
 } : null;
 
 export class PgAccountStore implements AccountStore {
@@ -467,7 +508,7 @@ export class PgAccountStore implements AccountStore {
   async updateUser(id: string, patch: UserPatch) {
     const cols: Record<keyof UserPatch, string> = {
       displayName: 'display_name', bio: 'bio', settings: 'settings', visibility: 'visibility', pinned: 'pinned', grantedBadges: 'granted_badges',
-      color: 'color', frame: 'frame', titles: 'titles', title: 'title', email: 'email', emailVerified: 'email_verified', passwordHash: 'password_hash', presets: 'presets',
+      color: 'color', frame: 'frame', titles: 'titles', title: 'title', email: 'email', emailVerified: 'email_verified', passwordHash: 'password_hash', presets: 'presets', jingle: 'jingle',
     };
     const keys = (Object.keys(patch) as (keyof UserPatch)[]).filter((k) => k in cols);
     if (!keys.length) return;
@@ -590,5 +631,21 @@ export class PgAccountStore implements AccountStore {
   }
   async setXp(userId: string, xp: number | null) {
     await this.pool.query('UPDATE users SET xp = $2 WHERE id = $1', [userId, xp]);
+  }
+  async addStars(userId: string, n: number) {
+    const r = await this.pool.query<{ stars: string }>('UPDATE users SET stars = GREATEST(0, stars + $2) WHERE id = $1 AND stars IS NOT NULL RETURNING stars', [userId, n]);
+    return r.rows[0] ? Number(r.rows[0].stars) : null;
+  }
+  async initStars(userId: string, stars: number) {
+    await this.pool.query('UPDATE users SET stars = $2 WHERE id = $1 AND stars IS NULL', [userId, stars]);
+    const r = await this.pool.query<{ stars: string | null }>('SELECT stars FROM users WHERE id = $1', [userId]);
+    return r.rows[0]?.stars != null ? Number(r.rows[0].stars) : stars;
+  }
+  async buy(userId: string, key: string, price: number) {
+    // One statement, so two taps at once can't spend the same stars twice or buy the item twice.
+    const r = await this.pool.query<{ stars: string }>(
+      `UPDATE users SET stars = stars - $3, owned = COALESCE(owned, '[]'::jsonb) || jsonb_build_array($2::text)
+       WHERE id = $1 AND stars >= $3 AND NOT (COALESCE(owned, '[]'::jsonb) ? $2::text) RETURNING stars`, [userId, key, price]);
+    return r.rows[0] ? Number(r.rows[0].stars) : null;
   }
 }

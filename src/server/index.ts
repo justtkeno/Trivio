@@ -107,6 +107,15 @@ accounts.onLevel = (accountId, level) => {
   for (const room of store.all()) room.setLevel(accountId, level);
 };
 
+// A newly picked victory jingle follows the account into any room it's sitting in (and the next one it joins).
+accounts.onJingle = (accountId, jingle) => {
+  for (const s of io.sockets.sockets.values()) {
+    const a = accounts.of(s);
+    if (a?.id === accountId) a.jingle = jingle ?? undefined;
+  }
+  for (const room of store.all()) room.setJingle(accountId, jingle);
+};
+
 // A username change follows the account onto leaderboards and into any room it's sitting in.
 accounts.onRename = async (accountId, _from, to) => {
   const key = playerKeyFor(accountId, null)!;
@@ -244,7 +253,7 @@ function roomIO(code: string): RoomIO {
             const a = accounts.of(s);
             if (a?.id !== g.accountId) continue;
             a.level = g.after.level;
-            s.emit('account:xp', { gained: g.gained, before: g.before, after: g.after, unlocked: g.unlocked, ...(g.boost ? { boost: g.boost } : {}) });
+            s.emit('account:xp', { gained: g.gained, before: g.before, after: g.after, unlocked: g.unlocked, ...(g.boost ? { boost: g.boost } : {}), ...(g.stars ? { stars: g.stars } : {}) });
           }
           store.get(code)?.setLevel(g.accountId, g.after.level);
         }

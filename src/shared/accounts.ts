@@ -51,6 +51,12 @@ export interface Me extends Look {
   visibility: Visibility;
   /** Stat ids pinned to the top of their profile (see PIN_STATS). */
   pinned: string[];
+  /** Stars to spend in the Shop (shared/stars.ts). */
+  stars: number;
+  /** Shop items bought: 'jingle:<id>', 'frame:<id>', 'color:<id>'. */
+  owned: string[];
+  /** The victory jingle they picked (a jingle id they own), or null for none. */
+  jingle: string | null;
 }
 
 /** One finished game, from one account's point of view. */
@@ -70,6 +76,8 @@ export interface GameRecord {
   daily?: number;
   /** An admin's XP boost that was running when the game ended (2 = double XP). */
   xpBoost?: number;
+  /** Stars the game paid (after the solo limit). */
+  stars?: number;
   /** True when this game was a survival run. */
   survival?: boolean;
   /** Counts for the leaderboards: an ordinary game with no scores changed by hand and no uploaded packet. */

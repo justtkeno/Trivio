@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { MAX_LEVEL, xpAtLevel } from '../../shared/levels';
-import { adminSetXp } from '../account';
+import { adminGiveStars, adminSetXp } from '../account';
 
 type Run = (fn: () => Promise<string | void>) => Promise<void>;
 
@@ -31,6 +31,15 @@ export function AdminXp({ username, mine, run, busy, onChange }: {
     if (raw && level >= 1 && level <= MAX_LEVEL) void run(async () => done(await adminSetXp(username, { level })));
   };
   const max = () => void run(async () => done(await adminSetXp(username, { level: MAX_LEVEL })));
+  const stars = (sign: 1 | -1) => {
+    const raw = prompt(`How many stars to ${sign > 0 ? 'give' : 'take away from'}${mine ? ' yourself' : ` @${username}`}?\n(A game usually pays 5–25; Shop items cost 150–800.)`);
+    const n = Math.trunc(Number(String(raw ?? '').replace(/[,\s]/g, '')));
+    if (!raw || !Number.isFinite(n) || n <= 0) return;
+    void run(async () => {
+      const r = await adminGiveStars(username, sign * n);
+      return `${mine ? 'You have' : `@${username} has`} ${r.stars.toLocaleString()} stars now.`;
+    });
+  };
   const earned = () => {
     if (!confirm(`Put ${mine ? 'your' : `@${username}’s`} XP back to what ${mine ? 'your' : 'their'} saved games are worth?`)) return;
     void run(async () => done(await adminSetXp(username, { earned: true })));
@@ -42,6 +51,8 @@ export function AdminXp({ username, mine, run, busy, onChange }: {
       <button type="button" className="btn small" disabled={busy} onClick={setLevel}>Set level</button>
       <button type="button" className="btn small" disabled={busy} onClick={max}>Max level</button>
       <button type="button" className="btn small ghost" disabled={busy} onClick={earned}>Back to earned XP</button>
+      <button type="button" className="btn small" disabled={busy} onClick={() => stars(1)}>+ Stars</button>
+      <button type="button" className="btn small" disabled={busy} onClick={() => stars(-1)}>− Stars</button>
     </>
   );
 }

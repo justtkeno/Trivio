@@ -33,7 +33,7 @@ export interface RoomIO {
 }
 
 /** A logged-in player's account, attached when they join. */
-export interface JoinAccount { id: string; username: string; admin?: boolean; title?: string; level?: number; pic?: string }
+export interface JoinAccount { id: string; username: string; admin?: boolean; title?: string; level?: number; pic?: string; jingle?: string }
 
 export class ActionError extends Error {}
 const fail = (msg: string): never => { throw new ActionError(msg); };
@@ -109,6 +109,8 @@ interface Player {
   id: string; token: string; name: string; online: boolean; teamId: string | null; bot?: BotSkill; accountId?: string; username?: string; admin?: boolean; level?: number; pic?: string; ping?: number;
   /** The title they equipped on their account (shown with their name). */
   title?: string;
+  /** The victory jingle they picked in the Shop: everyone in the room hears it when they win. */
+  jingle?: string;
   /** The host, reader or an admin stopped this player from chatting. */
   muted?: boolean;
   /** Admin troll: buzzes are silently ignored, until unfrozen (`frozen`) or for one tossup number (`frozenFor`). */
@@ -545,7 +547,7 @@ export class Room {
       existing.online = true;
       if (clean) existing.name = clean;
       if (account && !existing.accountId) { existing.accountId = account.id; existing.username = account.username; }
-      if (account && existing.accountId === account.id) { existing.level = account.level; existing.pic = account.pic; }
+      if (account && existing.accountId === account.id) { existing.level = account.level; existing.pic = account.pic; existing.jingle = account.jingle; }
       // Admin powers need the admin to be logged in right now, not just a saved seat token.
       existing.admin = (account && existing.accountId === account.id && account.admin) || undefined;
       // The title follows the account (a newly equipped one shows on the next reconnect).
@@ -562,7 +564,7 @@ export class Room {
     if (this.s.players.length >= 60) fail('This room is full.');
     const p: Player = {
       id: rid(), token: rid(24), name: clean, online: true, teamId: null,
-      ...(account ? { accountId: account.id, username: account.username, ...(account.admin ? { admin: true } : {}), ...(account.title ? { title: account.title } : {}), ...(account.level ? { level: account.level } : {}), ...(account.pic ? { pic: account.pic } : {}) } : {}),
+      ...(account ? { accountId: account.id, username: account.username, ...(account.admin ? { admin: true } : {}), ...(account.title ? { title: account.title } : {}), ...(account.level ? { level: account.level } : {}), ...(account.pic ? { pic: account.pic } : {}), ...(account.jingle ? { jingle: account.jingle } : {}) } : {}),
     };
     this.s.players.push(p);
     if (this.s.settings.mode === 'teams') this.autoAssign(p);
@@ -589,6 +591,14 @@ export class Room {
     const p = this.s.players.find((x) => x.accountId === accountId);
     if (!p || p.level === level) return;
     p.level = level;
+    this.broadcast();
+  }
+
+  /** A signed-in player picked another victory jingle (or none). */
+  setJingle(accountId: string, jingle: string | null) {
+    const p = this.s.players.find((x) => x.accountId === accountId);
+    if (!p || (p.jingle ?? null) === jingle) return;
+    p.jingle = jingle ?? undefined;
     this.broadcast();
   }
 
@@ -2098,7 +2108,7 @@ export class Room {
       : [];
     const streaks = this.streaks();
     const over = this.s.phase === 'gameOver';
-    const players = this.s.players.map((p) => ({ id: p.id, name: p.name, online: p.online, teamId: this.teamOf(p.id), stats: stats[p.id], ...streaks[p.id], ...(p.bot ? { bot: p.bot } : {}), ...(p.username ? { username: p.username } : {}), ...(p.admin ? { admin: true } : {}), ...(p.title ? { title: p.title } : {}), ...(p.level ? { level: p.level } : {}), ...(p.pic ? { pic: p.pic } : {}), ...(p.ping != null && p.online && !p.bot ? { ping: Math.round(p.ping) } : {}), ...(p.muted ? { muted: true } : {}), ...(over && this.s.again?.includes(p.id) ? { ready: true } : {}) }));
+    const players = this.s.players.map((p) => ({ id: p.id, name: p.name, online: p.online, teamId: this.teamOf(p.id), stats: stats[p.id], ...streaks[p.id], ...(p.bot ? { bot: p.bot } : {}), ...(p.username ? { username: p.username } : {}), ...(p.admin ? { admin: true } : {}), ...(p.title ? { title: p.title } : {}), ...(p.level ? { level: p.level } : {}), ...(p.pic ? { pic: p.pic } : {}), ...(p.jingle ? { jingle: p.jingle } : {}), ...(p.ping != null && p.online && !p.bot ? { ping: Math.round(p.ping) } : {}), ...(p.muted ? { muted: true } : {}), ...(over && this.s.again?.includes(p.id) ? { ready: true } : {}) }));
     // FFA bonus totals live on each player's "team" (themselves).
     const ffaTeams = this.s.settings.mode === 'ffa'
       ? this.s.players.map((p) => ({ id: p.id, name: p.name, playerIds: [p.id], captainId: p.id, ...computeTeamTotals(p.id, this.s.rulings, this.s.adjustments) }))

@@ -1,9 +1,11 @@
-import { useState } from 'react';
-import type { PublicState } from '../../shared/types';
+import { useEffect, useRef, useState } from 'react';
+import type { Phase, PublicState } from '../../shared/types';
 import { ScoreGraph } from './ScoreGraph';
 import { act, fmtPct, playingTeams, roles } from './util';
 import { useAccount, useXpNews } from '../account';
 import { fmtMultiplier } from '../../shared/levels';
+import { SOLO_STARS_PER_DAY, STAR, jingleById } from '../../shared/stars';
+import { playJingle } from '../sounds';
 
 /** "+86 XP", a bar to the next level, and what a level-up unlocked. Only for the signed-in player, after the game was saved. */
 function XpNews() {
@@ -20,6 +22,12 @@ function XpNews() {
       {leveled ? <span className="level-up">Level {x.after.level}!</span> : <span className="muted">Level {x.after.level}</span>}
       <span className="xp-bar"><i style={{ width: `${pctOf(x.after)}%`, ['--from' as string]: leveled ? '0%' : `${pctOf(x.before)}%` }} /></span>
       {x.after.need > 0 && <span className="muted small">{x.after.need - x.after.into} XP to level {x.after.level + 1}</span>}
+      {x.stars && (
+        <span className="star-gain small">
+          <b>+{x.stars.gained} {STAR}</b> <span className="muted">· {x.stars.total.toLocaleString()} {STAR} to spend in the <a href={`/u/${me.username}#shop`}>Shop</a></span>
+          {x.stars.capped && <span className="muted"> · Solo games pay up to {SOLO_STARS_PER_DAY} {STAR} a day</span>}
+        </span>
+      )}
       {x.unlocked.length > 0 && <span className="small">Unlocked: {x.unlocked.join(', ')} · <a href={`/u/${me.username}`}>Edit profile</a></span>}
     </div>
   );
@@ -39,6 +47,7 @@ export function Summary({ s }: { s: PublicState }) {
       <p className="muted">{heard} tossup{heard === 1 ? '' : 's'} heard.</p>
 
       <Podium s={s} />
+      <JingleNote s={s} />
       <XpNews />
       <Again s={s} />
 
@@ -111,6 +120,57 @@ export function Summary({ s }: { s: PublicState }) {
         {!s.survival && !s.daily && <button className="btn big" onClick={() => void import('../recap').then((m) => m.shareRecap(s))}>Share recap</button>}
       </div>
     </div>
+  );
+}
+
+/**
+ * The winner whose victory jingle plays: in free-for-all the top player, in teams the best scorer on the top team
+ * who has one. Ties go to the first with a jingle. Only games with at least two sides and a winner with points.
+ */
+export function jingleWinner(s: PublicState): { name: string; jingle: string } | null {
+  if (s.daily || s.survival) return null;
+  const played = s.players.filter((p) => p.id !== s.readerId && (p.stats.heard || p.stats.buzzes)).sort((a, b) => b.stats.points - a.stats.points);
+  let winners = played;
+  if (s.settings.mode === 'teams') {
+    const teams = playingTeams(s);
+    const top = Math.max(...teams.map((t) => t.points));
+    if (teams.length < 2 || !(top > 0)) return null;
+    const ids = new Set(teams.filter((t) => t.points === top).flatMap((t) => t.playerIds));
+    winners = played.filter((p) => ids.has(p.id));
+  } else {
+    if (played.length < 2 || !(played[0].stats.points > 0)) return null;
+    winners = played.filter((p) => p.stats.points === played[0].stats.points);
+  }
+  const w = winners.find((p) => p.jingle && jingleById(p.jingle));
+  return w ? { name: w.name, jingle: w.jingle! } : null;
+}
+
+/**
+ * Plays the winner's victory jingle for everyone in the room, once, as the game ends. Not for someone who joins a
+ * room already on its results, or comes back to one.
+ */
+export function useVictoryJingle(s: PublicState) {
+  const before = useRef<Phase | null>(null);
+  useEffect(() => {
+    const was = before.current;
+    before.current = s.phase;
+    if (s.phase !== 'gameOver' || !was || was === 'gameOver') return;
+    const w = jingleWinner(s);
+    if (!w) return;
+    const t = setTimeout(() => playJingle(w.jingle), 350);
+    return () => clearTimeout(t);
+  }, [s.phase]);
+}
+
+/** "♪ Fanfare · Alice's victory jingle", so everyone knows what they just heard. */
+function JingleNote({ s }: { s: PublicState }) {
+  const w = jingleWinner(s);
+  if (!w) return null;
+  return (
+    <p className="jingle-note muted small">
+      <button type="button" className="link" aria-label={`Play ${jingleById(w.jingle)!.name} again`} onClick={() => playJingle(w.jingle)}>♪ {jingleById(w.jingle)!.name}</button>
+      {' '}· {w.name}’s victory jingle
+    </p>
   );
 }
 
