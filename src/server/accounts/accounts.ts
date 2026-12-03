@@ -8,7 +8,7 @@ import {
 } from '../../shared/accounts';
 import {
   AVATAR_FRAMES, BADGES, BADGE_BY_ID, PROFILE_COLORS, VISIBILITIES, badgesFor, cleanGrantedTitles, titleName, titleOptions, cleanPinned, colorById, earnedIds, frameById, isColor, isFrame, isUnlocked,
-  lookFor, rewardLevel, unlockHint, type Reward, type Visibility,
+  DEFAULT_COLOR, DEFAULT_FRAME, lookFor, rewardLevel, unlockHint, type Reward, type Visibility,
 } from '../../shared/profile';
 import { MAX_LEVEL, levelFor, unlockedBetween, xpAtLevel, xpForGame, type LevelInfo } from '../../shared/levels';
 import { cleanPresets } from '../../shared/presets';
@@ -35,7 +35,13 @@ const levelOf = (u: User) => rewardLevel(u);
 const XP_ADMIN_MAX = 10_000_000;
 
 /** Who a socket is logged in as, with their level and picture for the rooms they join. */
-export interface SocketAccount { id: string; username: string; admin: boolean; title?: string; level?: number; pic?: string }
+export interface SocketAccount { id: string; username: string; admin: boolean; title?: string; level?: number; pic?: string; color?: string; frame?: string }
+
+/** The avatar look that rides along into rooms: only what differs from the defaults. */
+function roomLook(u: User): { color?: string; frame?: string; pic?: string } {
+  const { color, frame, pic } = lookFor(u);
+  return { ...(color !== DEFAULT_COLOR ? { color } : {}), ...(frame !== DEFAULT_FRAME ? { frame } : {}), ...(pic ? { pic } : {}) };
+}
 
 /** XP one account got from a finished game. */
 export interface XpGain { accountId: string; gained: number; before: LevelInfo; after: LevelInfo; unlocked: string[]; boost?: number }
@@ -249,6 +255,7 @@ export class Accounts {
     if (color !== (u.color ?? color) || frame !== (u.frame ?? frame)) Object.assign(patch, { color, frame });
     if (u.title && !titleName(u.title, u.titles, earned, levelOf(after))) patch.title = null;
     if (Object.keys(patch).length) await this.store.updateUser(u.id, patch);
+    if ('color' in patch) this.onLook?.(u.id, roomLook({ ...after, ...patch }));
   }
 
   /** An account's id and exact username, for admin tools that name someone. */
@@ -302,6 +309,8 @@ export class Accounts {
   onLevel?: (accountId: string, level: number) => void;
   /** Called after a username change, so other stores (leaderboards, live rooms) can follow. Never throws to the caller. */
   onRename?: (accountId: string, from: string, to: string) => Promise<void>;
+  /** Called after an account's profile color, frame or picture changed, so open sockets and room seats show the new look. */
+  onLook?: (accountId: string, look: { color?: string; frame?: string; pic?: string }) => void;
   /** Extra profile sections from elsewhere (the daily challenge, survival), added when a profile is shown. */
   profileExtras?: (user: { id: string }) => Promise<Partial<PublicProfile>>;
   /** Finds the daily challenge a solo game saved before games carried `daily` belongs to (its number), if any. */
@@ -369,10 +378,10 @@ export class Accounts {
   socketMiddleware = (socket: Socket, next: (err?: Error) => void) => {
     this.userFrom(socket.request.headers.cookie).then((u) => {
       if (!u) return next();
-      // The equipped title, level and picture ride along into rooms (a reconnect picks up new ones).
+      // The equipped title, level and avatar look ride along into rooms (`onLook` carries later changes to the look).
       this.titleOf(u).catch(() => null).then((title) => {
-        const { level, pic } = lookFor(u);
-        this.sockets.set(socket, { id: u.id, username: u.username, admin: isAdmin(u), ...(title ? { title } : {}), ...(level ? { level } : {}), ...(pic ? { pic } : {}) });
+        const { level } = lookFor(u);
+        this.sockets.set(socket, { id: u.id, username: u.username, admin: isAdmin(u), ...(title ? { title } : {}), ...(level ? { level } : {}), ...roomLook(u) });
         next();
       });
     }, () => next());
@@ -599,6 +608,7 @@ export class Accounts {
       }
       const at = Date.now();
       await this.store.setAvatar(u.id, body, at);
+      this.onLook?.(u.id, roomLook({ ...u, avatarAt: at }));
       res.json({ user: toMe({ ...u, avatarAt: at }) });
     }));
 
@@ -606,6 +616,7 @@ export class Accounts {
       const u = await this.userFrom(req.headers.cookie);
       if (!u) return res.status(401).json({ error: 'Log in first.' });
       await this.store.setAvatar(u.id, null, Date.now());
+      this.onLook?.(u.id, roomLook({ ...u, avatarAt: null }));
       res.json({ user: toMe({ ...u, avatarAt: null }) });
     }));
 
@@ -703,6 +714,7 @@ export class Accounts {
         patch.title = key;
       }
       await this.store.updateUser(u.id, patch);
+      if ('color' in patch || 'frame' in patch) this.onLook?.(u.id, roomLook({ ...u, ...patch }));
       if (patch.email) this.confirmLater({ ...u, ...patch }, req);
       res.json({ user: toMe({ ...u, ...patch }) });
     }));
@@ -960,6 +972,7 @@ export class Accounts {
       const u = await target(req, res);
       if (!u) return;
       await this.store.setAvatar(u.id, null, Date.now());
+      this.onLook?.(u.id, roomLook({ ...u, avatarAt: null }));
       console.log(`Admin removed the profile picture of @${u.username}`);
       res.json({ ok: true });
     }));

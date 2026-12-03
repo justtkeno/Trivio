@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { PublicPlayer, PublicState } from '../../shared/types';
 import { BOT_SKILLS } from '../../shared/types';
 import { act, colorFor, fmtPct, roles } from './util';
-import { TitleTag, Verified } from './Account';
+import { Avatar, TitleTag, Verified } from './Account';
 import { Icon } from './Icon';
 
 const reducedQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
@@ -75,16 +75,18 @@ export function Scoreboard({ s }: { s: PublicState }) {
   const row = (p: PublicPlayer, captain?: boolean) => (
     <tr key={p.id} data-flip={p.id} className={`${p.online ? '' : 'offline'} ${p.id === r.me ? 'me' : ''}`}>
       <td className="name">
-        {p.pic
-          ? <img className="pdot pic" src={p.pic} alt="" decoding="async" style={{ borderColor: colorFor(p.id, order) }} onError={(e) => { e.currentTarget.style.display = 'none'; }} />
-          : <span className="pdot" style={{ background: colorFor(p.id, order) }} />}
-        {p.name}
-        <Verified username={p.username} admin={p.admin} level={p.level} />
-        {p.online && !p.bot && <PlayerPing ms={p.ping} />}<TitleTag title={p.title} />
-        {p.streak >= 2 && <span className="streak" title={`${p.streak} tossups in a row`}>×{p.streak}</span>}
-        {p.bot && <span className="badge" title={`Computer player · ${BOT_SKILLS[p.bot].blurb}`}>bot · {BOT_SKILLS[p.bot].label.toLowerCase()}</span>}
-        {p.id === s.hostId && <span className="badge">host</span>}
-        {captain && <span className="badge">capt</span>}
+        <span className="sb-who">
+          <Avatar name={p.name} color={p.color} frame={p.frame} pic={p.pic} hue={colorFor(p.id, order)} className="room-avatar" />
+          <span className="sb-name">
+            {p.name}
+            <Verified username={p.username} admin={p.admin} level={p.level} />
+            {p.online && !p.bot && <PlayerPing ms={p.ping} />}<TitleTag title={p.title} />
+            {p.streak >= 2 && <span className="streak" title={`${p.streak} tossups in a row`}>×{p.streak}</span>}
+            {p.bot && <span className="badge" title={`Computer player · ${BOT_SKILLS[p.bot].blurb}`}>bot · {BOT_SKILLS[p.bot].label.toLowerCase()}</span>}
+            {p.id === s.hostId && <span className="badge">host</span>}
+            {captain && <span className="badge">capt</span>}
+          </span>
+        </span>
       </td>
       <td className="num" title="powers / tens / negs">{p.stats.powers}/{p.stats.tens}/{p.stats.negs}</td>
       <td className="num pts"><AnimatedScore value={p.stats.points} /></td>

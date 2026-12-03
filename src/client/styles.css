@@ -911,6 +911,22 @@ html.ios-app { --safe-top: calc(env(safe-area-inset-top, 0px) + 10px); }
 .unassigned { margin-top: .6rem; }
 .unassigned h4 { margin: 0 0 .3rem; }
 .unassigned ul { margin: 0; }
+
+/* Avatars in rooms: the lobby's list of who's here, team lists and the Scores tab. Guests and bots get their room color. */
+.room-avatar { width: 22px; height: 22px; font-size: .72rem; --ring: 1.5px; --gap: 1.5px; --mark: 11px; vertical-align: middle; }
+.gm-name > .room-avatar { margin-right: .45rem; }
+.team-pick ul, .unassigned ul { list-style: none; padding-left: 0; }
+.team-pick li { padding: .15rem 0; }
+.sb-who { display: flex; align-items: center; gap: .45rem; min-width: 0; padding-left: 3px; }
+.sb-name { min-width: 0; overflow-wrap: anywhere; }
+.who-here { margin-top: .9rem; }
+.who-here h4 { margin: 0 0 .25rem; }
+.who-here ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr)); column-gap: 1.2rem; }
+.who-here li { display: flex; align-items: center; gap: .6rem; min-width: 0; padding: .4rem 0 .4rem 4px; border-bottom: 1px solid var(--rule, var(--border)); }
+.who-here .room-avatar { width: 30px; height: 30px; font-size: .9rem; --ring: 2px; --gap: 2px; --mark: 13px; }
+.who-name { min-width: 0; overflow-wrap: anywhere; }
+.who-here li.me .who-name { font-weight: 600; }
+.who-here p { margin: .45rem 0 0; }
 .rq-top { flex-wrap: wrap; gap: .4rem; }
 .rq-filters { margin: .1rem 0 0; }
 .settings-note { margin: -.2rem 0 .6rem; }

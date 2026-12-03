@@ -107,6 +107,15 @@ accounts.onLevel = (accountId, level) => {
   for (const room of store.all()) room.setLevel(accountId, level);
 };
 
+// A new profile color, frame or picture shows at once: on the account's sockets (for rooms joined later) and on its seats.
+accounts.onLook = (accountId, look) => {
+  for (const s of io.sockets.sockets.values()) {
+    const a = accounts.of(s);
+    if (a?.id === accountId) { a.color = look.color; a.frame = look.frame; a.pic = look.pic; }
+  }
+  for (const room of store.all()) room.setLook(accountId, look);
+};
+
 // A username change follows the account onto leaderboards and into any room it's sitting in.
 accounts.onRename = async (accountId, _from, to) => {
   const key = playerKeyFor(accountId, null)!;

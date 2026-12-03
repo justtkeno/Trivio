@@ -19,12 +19,16 @@ export function tint(color: string | undefined, force = false): { className?: st
   return { className: 'tinted', style: { '--c-light': c.light, '--c-dark': c.dark } as React.CSSProperties };
 }
 
-/** A player's avatar: their profile picture, or the first letter of their name in their profile color, with their frame. */
-export function Avatar({ name, color, frame, pic, size, className, force, children }: {
-  name: string; color?: string; frame?: string; pic?: string; size?: 'big'; className?: string; force?: boolean; children?: React.ReactNode;
+/**
+ * A player's avatar: their profile picture, or the first letter of their name in their profile color, with their frame.
+ * `hue` is a plain color for someone with no profile color of their own (guests and bots in a room get their room color).
+ */
+export function Avatar({ name, color, frame, pic, size, className, force, hue, children }: {
+  name: string; color?: string; frame?: string; pic?: string; size?: 'big'; className?: string; force?: boolean; hue?: string; children?: React.ReactNode;
 }) {
   const [broken, setBroken] = useState<string | null>(null);
-  const t = tint(color, force);
+  const own = tint(color, force);
+  const t = own.className || !hue ? own : { style: { '--accent': hue, '--accent-soft': `color-mix(in srgb, ${hue} 16%, var(--surface))` } as React.CSSProperties };
   const showPic = !!pic && broken !== pic;
   const cls = ['avatar', size, showPic ? 'has-pic' : '', frame && frame !== DEFAULT_FRAME ? `frame-${frame}` : '', t.className, className].filter(Boolean).join(' ');
   return (
