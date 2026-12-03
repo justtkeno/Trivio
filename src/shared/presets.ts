@@ -52,6 +52,7 @@ export function cleanPresetSettings(v: unknown): PresetSettings {
     const f = o.filters as Record<string, unknown>;
     out.filters = {
       categories: strings(f.categories, 30), subcategories: strings(f.subcategories, 60), topics: strings(f.topics, 40),
+      ...(f.noTopics === true ? { noTopics: true } : {}),
       difficulties: Array.isArray(f.difficulties) ? f.difficulties.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 10).slice(0, 11) : [],
       ...(typeof f.minYear === 'number' ? { minYear: f.minYear } : {}), ...(typeof f.maxYear === 'number' ? { maxYear: f.maxYear } : {}),
     };
@@ -94,7 +95,7 @@ export function presetMatches(p: PresetSettings, s: Settings): boolean {
 function normalize(k: string, v: unknown) {
   if (k !== 'filters' || !v) return v;
   const f = v as Filters;
-  return { c: [...f.categories].sort(), s: [...f.subcategories].sort(), t: [...(f.topics ?? [])].sort(), d: [...f.difficulties].sort(), a: f.minYear ?? null, b: f.maxYear ?? null };
+  return { c: [...f.categories].sort(), s: [...f.subcategories].sort(), t: f.noTopics ? 'off' : [...(f.topics ?? [])].sort(), d: [...f.difficulties].sort(), a: f.minYear ?? null, b: f.maxYear ?? null };
 }
 
 /** One line in plain words: "Powers 15 · negs −5 · bonuses · 20 tossups · 220 wpm". */
@@ -112,7 +113,11 @@ export function presetSummary(p: PresetSettings): string {
   if (p.source === 'lightning') parts.push('lightning round');
   else if (p.source === 'sample') parts.push('built-in questions');
   const f = p.filters;
-  if (f && (f.categories.length || (f.topics?.length ?? 0))) parts.push([...(f.topics ?? []), ...f.categories].slice(0, 3).join(', ') + ((f.topics?.length ?? 0) + f.categories.length > 3 ? '…' : ''));
+  if (f) {
+    const shown = [...(f.noTopics ? [] : f.topics ?? []), ...f.categories];
+    if (shown.length) parts.push(shown.slice(0, 3).join(', ') + (shown.length > 3 ? '…' : ''));
+    if (f.noTopics) parts.push('no topics');
+  }
   const s = parts.join(' · ');
   return s.charAt(0).toUpperCase() + s.slice(1);
 }

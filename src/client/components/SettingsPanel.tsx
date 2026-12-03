@@ -136,8 +136,12 @@ export function SettingsPanel({ s, onClose, only }: { s: PublicState; onClose: (
 
         <section>
           <h3>Reader <Info term="reader" /></h3>
-          {check('showTextToPlayers', 'Players follow along with the words', `shown at the reading speed (${f.wpm} wpm); off = players only listen`, undefined, !isReader)}
-          {!isReader && <p className="muted small">Only the reader turns follow-along words on or off.</p>}
+          {check('showTextToPlayers', 'Players follow along on their phones', `shown at the reading speed (${f.wpm} wpm); off = players only listen`, undefined, !isReader)}
+          <label className={`check ${isReader ? '' : 'disabled'}`}>
+            <input type="checkbox" checked={f.bigScreenWords !== false} disabled={!isReader} onChange={(e) => set('bigScreenWords', e.target.checked)} />
+            <span>Words on the big screen<small className="muted"> — the TV view shows the question as it’s read (never the answer early), even when phones only listen</small></span>
+          </label>
+          {!isReader && <p className="muted small">Only the reader chooses where the words show.</p>}
           {check('readerRules', 'Reader rules on answers', 'auto-check becomes a suggestion')}
         </section>
         </>)}
@@ -203,6 +207,11 @@ export function TopicFilters({ filters, onChange }: { filters: Settings['filters
   const filterCount = countFilters(filters);
   return (
     <>
+      <label className="check topics-switch">
+        <input type="checkbox" checked={!filters.noTopics} onChange={(e) => onChange({ noTopics: e.target.checked ? undefined : true })} />
+        <span>Use topics<small className="muted"> — off = only the usual quiz bowl categories; picked topics are skipped and fun-topic questions ({FUN_NAMES}) never come up</small></span>
+      </label>
+      {!filters.noTopics && (<>
       <h4>Topics <small className="muted">(mix any; with topics picked, questions come only from them and any categories below)</small></h4>
       <div className="chips topic-chips">
         {TOPICS.map((t) => {
@@ -213,6 +222,7 @@ export function TopicFilters({ filters, onChange }: { filters: Settings['filters
           );
         })}
       </div>
+      </>)}
       <h4>Categories <small className="muted">(none = all)</small></h4>
       <div className="chips">
         {Object.keys(CATEGORIES).map((c) => (
@@ -244,7 +254,9 @@ export function TopicFilters({ filters, onChange }: { filters: Settings['filters
   );
 }
 
-export const countFilters = (f: Settings['filters']) => (f.topics?.length ?? 0) + f.categories.length + f.subcategories.length
+const FUN_NAMES = TOPICS.filter((t) => !t.sources.length).map((t) => t.name).join(', ');
+
+export const countFilters = (f: Settings['filters']) => (f.noTopics ? 0 : f.topics?.length ?? 0) + f.categories.length + f.subcategories.length
   + f.difficulties.length + (f.minYear ? 1 : 0) + (f.maxYear ? 1 : 0);
 
 type Tab = 'game' | 'scoring' | 'questions' | 'topics' | 'reading';

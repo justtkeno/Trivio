@@ -49,3 +49,11 @@ describe('presets', () => {
     expect(reset).toEqual({ ...DEFAULT_SETTINGS, source: 'lightning', filters: picked.filters });
   });
 });
+
+describe('presets with topics switched off', () => {
+  it('keep the switch and show it in the summary', () => {
+    const p = cleanPresetSettings({ filters: { categories: ['Science'], subcategories: [], topics: ['food'], difficulties: [], noTopics: true } });
+    expect(p.filters?.noTopics).toBe(true);
+    expect(presetSummary(p)).toBe('Science · no topics');
+  });
+});

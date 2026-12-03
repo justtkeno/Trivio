@@ -1,3 +1,4 @@
+import { TOPIC_BY_ID } from '../../shared/topics';
 import { useState } from 'react';
 import { BoostChip } from './BoostChip';
 import type { BotSkill, PublicState } from '../../shared/types';
@@ -21,6 +22,8 @@ export function Lobby({ s, fresh, onRename, onSettings, onBigInvite, onBigScreen
   const reader = s.players.find((p) => p.id === s.readerId);
   const sourceLabel = { qbreader: 'QBReader', sample: 'Built-in questions', upload: `Uploaded packet (${s.uploadedCount?.tossups ?? 0} tossups)`, lightning: 'Lightning round' }[s.settings.source];
   const f = s.settings.filters;
+  // Topic names, not ids ("Video Games"), and none while topics are switched off.
+  const picked = [...(f.noTopics ? [] : f.topics ?? []).map((id) => TOPIC_BY_ID.get(id)?.name ?? id), ...f.categories];
   const party = partyOn(s.settings);
   const set = s.settings;
 
@@ -65,7 +68,7 @@ export function Lobby({ s, fresh, onRename, onSettings, onBigInvite, onBigScreen
           </li>
           <li>{set.bonuses ? <>Bonuses on <span className="nw">({set.bonusSeconds}s per part)<Info term="bonus" /></span></> : 'Tossups only, no bonuses'}</li>
           <li>{set.gameLength ? `${set.gameLength} tossups` : 'No set length: plays until the host ends it'} · {set.wpm} wpm · {set.answerSeconds}s to answer</li>
-          <li>{sourceLabel}{f.categories.length || f.topics?.length ? ` · ${[...(f.topics ?? []), ...f.categories].join(', ')}` : ' · all categories'}</li>
+          <li>{sourceLabel}{picked.length ? ` · ${picked.join(', ')}` : ' · all categories'}{f.noTopics ? ' · no topics' : ''}</li>
         </ul>
         {r.isController && !r.fixed && <div className="row gap"><button className="btn" onClick={onSettings}>Room settings…</button></div>}
 

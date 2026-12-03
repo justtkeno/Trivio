@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Room, type RoomIO } from '../src/server/rooms/room';
 import type { QuestionProvider } from '../src/server/questions/types';
+import { SPECTATOR } from '../src/shared/types';
 
 function provider(): QuestionProvider {
   let n = 0;
@@ -133,5 +134,31 @@ describe('follow-along words for players', () => {
     room.updateSettings(reader, { showTextToPlayers: false });
     expect(room.snapshot(player).tossup?.textVisible).toBe(false);
     expect(room.snapshot(player).tossup?.revealed[0]).toBe('');
+  });
+});
+
+describe('the big screen with a reader', () => {
+  it('shows the words as they are read but never the answer early; only the reader turns it off', async () => {
+    const room = new Room('TVTV', io, { qbreader: provider() });
+    const host = room.join('Hal').playerId;
+    const reader = room.join('Rae').playerId;
+    const player = room.join('Pat').playerId;
+    room.setReader(reader, reader);
+    await flush();
+    room.start(reader);
+    await flush();
+    await vi.advanceTimersByTimeAsync(3000);
+    const tv = room.snapshot(SPECTATOR).tossup!;
+    expect(tv.textVisible).toBe(true);
+    expect(tv.revealed[0]).toBe('Question');
+    expect(tv.words).toBeUndefined();
+    expect(tv.answerHtml).toBeUndefined();
+    expect(room.snapshot(player).tossup?.textVisible).toBe(false); // phones still only listen
+    expect(() => room.updateSettings(host, { bigScreenWords: false })).toThrow('Only the reader');
+    room.updateSettings(reader, { bigScreenWords: false });
+    expect(room.snapshot(SPECTATOR).tossup?.textVisible).toBe(false);
+    // A room saved before the setting existed shows the words.
+    delete room.s.settings.bigScreenWords;
+    expect(room.snapshot(SPECTATOR).tossup?.textVisible).toBe(true);
   });
 });

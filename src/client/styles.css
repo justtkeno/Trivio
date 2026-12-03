@@ -298,6 +298,8 @@ html.ios-app { --safe-top: calc(env(safe-area-inset-top, 0px) + 10px); }
 .reading-mode > p { flex-basis: 100%; margin: 0; }
 .reader-controls .reading-mode { flex-basis: 100%; font-size: .85rem; padding-top: .45rem; border-top: 1px solid var(--rule, var(--border)); }
 .reading-mode-note { margin: .25rem 0; }
+.tv-setup { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; padding-top: .5rem; border-top: 1px solid var(--rule, var(--border)); }
+.tv-setup p { margin: 0; flex: 1 1 260px; }
 .wpm { display: flex; align-items: center; gap: .5rem; font-size: .85rem; flex: 1; min-width: 180px; }
 .wpm input { flex: 1; accent-color: var(--power); }
 

@@ -15,10 +15,10 @@ const SOURCE_NAME: Record<string, string> = { qbreader: 'QBReader', sample: 'Bui
 /** "QBReader · History, Science" — what the next practice will ask. */
 export function practiceSummary(p: PracticeQuestions) {
   const f = p.filters;
-  const picked = [...(f.topics ?? []).map((id) => TOPICS.find((t) => t.id === id)?.name ?? id), ...f.categories];
+  const picked = [...(f.noTopics ? [] : f.topics ?? []).map((id) => TOPICS.find((t) => t.id === id)?.name ?? id), ...f.categories];
   const rest = f.subcategories.length + f.difficulties.length + (f.minYear ? 1 : 0) + (f.maxYear ? 1 : 0);
   const what = picked.length ? (picked.length > 2 ? `${picked.slice(0, 2).join(', ')} +${picked.length - 2}` : picked.join(', ')) : 'all topics';
-  return `${SOURCE_NAME[p.source] ?? p.source} · ${what}${rest ? ` · ${rest} more filter${rest === 1 ? '' : 's'}` : ''}`;
+  return `${SOURCE_NAME[p.source] ?? p.source} · ${f.noTopics && !picked.length ? 'all categories' : what}${f.noTopics ? ' · no topics' : ''}${rest ? ` · ${rest} more filter${rest === 1 ? '' : 's'}` : ''}`;
 }
 
 /** The current practice choice, kept in step when it changes (here or in a practice room). */
