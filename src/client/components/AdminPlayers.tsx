@@ -2,10 +2,10 @@ import { useEffect, useState } from 'react';
 import { adminDeleteAccount, adminResetProfile, adminUnlockBadges } from '../account';
 import { call } from '../socket';
 import { useAccount } from '../account';
-import { AdminXp } from './AdminXp';
+import { AdminStars, AdminXp } from './AdminXp';
 
 interface OnlinePerson { key: string; name: string; username: string | null; admin: boolean; screens: number; rooms: string[]; busy: boolean }
-interface Found { key: string; username: string; displayName: string; createdAt: number; admin: boolean; email: boolean; emailVerified: boolean; usernameChangedAt: number | null; online: boolean; xp: number | null; level: number | null }
+interface Found { key: string; username: string; displayName: string; createdAt: number; admin: boolean; email: boolean; emailVerified: boolean; usernameChangedAt: number | null; online: boolean; xp: number | null; level: number | null; stars?: number }
 
 type Run = (fn: () => Promise<string | void>) => Promise<void>;
 
@@ -107,6 +107,10 @@ export function AdminPlayers({ run, busy }: { run: Run; busy: boolean }) {
               <div className="row gap admin-list-actions">
                 <AdminXp username={u.username} mine={u.username === me?.username} run={run} busy={busy} onChange={(xp, level) => setLevelOf(u.username, xp, level)} />
               </div>
+            )}
+            {(!u.admin || u.username === me?.username) && (
+              <AdminStars username={u.username} mine={u.username === me?.username} stars={u.stars} run={run} busy={busy}
+                onChange={(stars) => setFound((f) => f?.map((x) => (x.username === u.username ? { ...x, stars } : x)) ?? f)} />
             )}
             {!u.admin && (
               <div className="row gap admin-list-actions">

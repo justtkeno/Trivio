@@ -198,11 +198,14 @@ a.btn.primary { color: var(--accent-ink); }
 .frame-opt { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
 .frame-opt .avatar { width: 24px; height: 24px; font-size: .72rem; --mark: 11px; }
 .frame-opt.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.reward-picker .locked { opacity: .4; }
-.reward-picker .locked .avatar { filter: grayscale(1); }
-.swatch.locked { filter: saturate(.35); }
-.reward-picker .lock { position: absolute; }
-.frame-opt .lock { right: 2px; bottom: 2px; color: var(--muted); }
+/* Locked options keep their real look (so you can see what you'd get), with a small lock in the corner. */
+.reward-picker .locked { border-style: dashed; }
+.reward-picker .lock { position: absolute; right: -3px; bottom: -3px; width: 15px; height: 15px; padding: 2px; border-radius: 50%;
+  background: var(--surface); color: var(--muted); box-shadow: 0 0 0 1px var(--border); }
+.reward-picker .swatch.locked { box-shadow: none; }
+.reward-picker .trying { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.try-on { display: flex; align-items: center; gap: .9rem; padding: .7rem .2rem .45rem 14px; color: var(--text); }
+.try-on .avatar { flex: none; }
 .reward-hint { color: var(--muted); display: grid; gap: .35rem; }
 /* The Stars shop: Buy under a tapped locked color or frame. */
 .stars-amt { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -548,6 +551,9 @@ a.creator-badge:hover { filter: brightness(1.1); }
 @media (prefers-reduced-motion: reduce) { .xp-news .xp-bar > i { animation: none; } }
 .my-level { align-items: center; margin-bottom: .4rem; }
 .my-level input { width: 5.5rem; }
+.star-bar { align-items: center; flex-wrap: wrap; margin: .3rem 0 .2rem; }
+.star-bar input { width: 6rem; }
+.star-btns { display: flex; gap: .4rem; flex-wrap: nowrap; }
 
 /* XP boost chip: small and quiet, in the accent color */
 .boost-chip { display: inline-block; margin-left: .4rem; padding: .05rem .5rem; border-radius: 999px; font-size: .74rem; font-weight: 500; line-height: 1.5; vertical-align: .1em; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }

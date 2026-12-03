@@ -42,7 +42,6 @@ export function AdminXp({ username, mine, run, busy, onChange }: {
       <button type="button" className="btn small" disabled={busy} onClick={setLevel}>Set level</button>
       <button type="button" className="btn small" disabled={busy} onClick={max}>Max level</button>
       <button type="button" className="btn small ghost" disabled={busy} onClick={earned}>Back to earned XP</button>
-      <AdminStars username={username} mine={mine} run={run} busy={busy} />
     </>
   );
 }
@@ -71,21 +70,31 @@ export function MyLevel({ username, level, run, busy }: { username: string; leve
   );
 }
 
-/** Admin Stars tools for one account (yours too): give or take Stars. */
-export function AdminStars({ username, mine, run, busy }: { username: string; mine?: boolean; run: Run; busy: boolean }) {
-  const change = (sign: 1 | -1) => {
-    const raw = prompt(`How many Stars to ${sign > 0 ? 'give' : 'take from'}${mine ? ' yourself' : ` @${username}`}?\n(A game earns about 15; the dearest frame is 3,400.)`);
-    const n = Math.trunc(Number(String(raw ?? '').replace(/[,\s]/g, '')));
-    if (!raw || !Number.isFinite(n) || n <= 0) return;
-    void run(async () => {
-      const r = await adminSetStars(username, { add: sign * n });
-      return `${mine ? 'You have' : `@${username} has`} ${r.stars.toLocaleString()} Stars now.`;
-    });
-  };
+/**
+ * Admin Stars bar for one account (yours too): type an amount, then Give, Take or Set. No pop-ups.
+ * `stars` is the balance when known; `onChange` gets the new one.
+ */
+export function AdminStars({ username, mine, stars, run, busy, onChange }: {
+  username: string; mine?: boolean; stars?: number; run: Run; busy: boolean; onChange?: (stars: number) => void;
+}) {
+  const [amount, setAmount] = useState('100');
+  const n = Math.trunc(Number(amount.replace(/[,\s]/g, '')));
+  const ok = Number.isFinite(n) && n > 0;
+  const go = (change: { add: number } | { set: number }) => void run(async () => {
+    const r = await adminSetStars(username, change);
+    onChange?.(r.stars);
+    return `${mine ? 'You have' : `@${username} has`} ${r.stars.toLocaleString()} Stars now.`;
+  });
+  const id = `stars-${username}`;
   return (
-    <>
-      <button type="button" className="btn small" disabled={busy} onClick={() => change(1)}>+ Stars</button>
-      <button type="button" className="btn small" disabled={busy} onClick={() => change(-1)}>− Stars</button>
-    </>
+    <form className="row gap star-bar" onSubmit={(e) => { e.preventDefault(); if (ok) go({ add: n }); }}>
+      <label className="muted small" htmlFor={id}>Stars{stars != null && <> · has <b>★{stars.toLocaleString()}</b></>}</label>
+      <input id={id} type="number" inputMode="numeric" min={1} max={1_000_000} value={amount} onChange={(e) => setAmount(e.target.value)} />
+      <span className="star-btns">
+      <button className="btn small" disabled={busy || !ok}>+ Give</button>
+      <button type="button" className="btn small" disabled={busy || !ok} onClick={() => go({ add: -n })}>− Take</button>
+      <button type="button" className="btn small ghost" disabled={busy || !(Number.isFinite(n) && n >= 0)} onClick={() => go({ set: Math.max(0, n) })}>Set to</button>
+      </span>
+    </form>
   );
 }

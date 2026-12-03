@@ -275,7 +275,7 @@ export class Accounts {
     return (await this.store.searchUsers(q, 25)).map((u) => ({
       id: u.id, username: u.username, displayName: u.displayName, createdAt: u.createdAt, admin: isAdmin(u),
       email: !!u.email, emailVerified: !!u.email && !!u.emailVerified, usernameChangedAt: u.usernameChangedAt ?? null,
-      xp: u.xp ?? null, level: u.xp != null ? levelFor(u.xp).level : null,
+      xp: u.xp ?? null, level: u.xp != null ? levelFor(u.xp).level : null, stars: u.stars ?? starsForXp(u.xp ?? 0),
     }));
   }
 
