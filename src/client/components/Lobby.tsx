@@ -1,3 +1,4 @@
+import { TOPIC_BY_ID } from '../../shared/topics';
 import { useState } from 'react';
 import { BoostChip } from './BoostChip';
 import type { BotSkill, PublicState } from '../../shared/types';
@@ -9,6 +10,7 @@ import { partyOn } from './SettingsPanel';
 import { Icon } from './Icon';
 import { Info } from './Info';
 import { PresetPicker } from './Presets';
+import { ReadingMode } from './ReadingMode';
 
 interface Props {
   s: PublicState; fresh: boolean;
@@ -20,6 +22,8 @@ export function Lobby({ s, fresh, onRename, onSettings, onBigInvite, onBigScreen
   const reader = s.players.find((p) => p.id === s.readerId);
   const sourceLabel = { qbreader: 'QBReader', sample: 'Built-in questions', upload: `Uploaded packet (${s.uploadedCount?.tossups ?? 0} tossups)`, lightning: 'Lightning round' }[s.settings.source];
   const f = s.settings.filters;
+  // Topic names, not ids ("Video Games"), and none while topics are switched off.
+  const picked = [...(f.noTopics ? [] : f.topics ?? []).map((id) => TOPIC_BY_ID.get(id)?.name ?? id), ...f.categories];
   const party = partyOn(s.settings);
   const set = s.settings;
 
@@ -64,7 +68,7 @@ export function Lobby({ s, fresh, onRename, onSettings, onBigInvite, onBigScreen
           </li>
           <li>{set.bonuses ? <>Bonuses on <span className="nw">({set.bonusSeconds}s per part)<Info term="bonus" /></span></> : 'Tossups only, no bonuses'}</li>
           <li>{set.gameLength ? `${set.gameLength} tossups` : 'No set length: plays until the host ends it'} · {set.wpm} wpm · {set.answerSeconds}s to answer</li>
-          <li>{sourceLabel}{f.categories.length || f.topics?.length ? ` · ${[...(f.topics ?? []), ...f.categories].join(', ')}` : ' · all categories'}</li>
+          <li>{sourceLabel}{picked.length ? ` · ${picked.join(', ')}` : ' · all categories'}{f.noTopics ? ' · no topics' : ''}</li>
         </ul>
         {r.isController && !r.fixed && <div className="row gap"><button className="btn" onClick={onSettings}>Room settings…</button></div>}
 
@@ -109,6 +113,7 @@ export function Lobby({ s, fresh, onRename, onSettings, onBigInvite, onBigScreen
           ) : (
             <p className="muted small">With no reader, the app shows each question word by word. A reader sees every question early, reads it out loud (in person or on a call), sets the pace and rules on answers.<Info term="reader" /></p>
           )}
+          {reader && <ReadingMode s={s} />}
           {reader && s.settings.topicVote && <p className="muted small">While someone holds the reader seat, there’s no topic vote.</p>}
           <div className="row gap">
             {!s.readerId && <button className="btn small" onClick={() => act('reader:set', r.me)}>Be the reader</button>}

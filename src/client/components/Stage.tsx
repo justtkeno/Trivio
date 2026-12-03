@@ -11,6 +11,7 @@ import { Icon } from './Icon';
 import { Info } from './Info';
 import { keyLabel, useKeyBindings } from '../keys';
 import { usePing } from '../ping';
+import { ReadingMode } from './ReadingMode';
 
 /** How long after a tossup starts reading that taps on BUZZ are ignored (see `tapBuzz`). */
 const TAP_GUARD_MS = 700;
@@ -597,6 +598,7 @@ function ReaderControls({ s }: { s: PublicState }) {
         </>
       )}
       <button className="btn ghost" onClick={() => act('game:next', stepOf(s))}>Skip <kbd>{keyLabel(keys.next)}</kbd></button>
+      <ReadingMode s={s} compact />
     </div>
   );
 }

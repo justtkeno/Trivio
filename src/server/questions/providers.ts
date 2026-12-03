@@ -1,5 +1,5 @@
 import { CATEGORIES, type Filters } from '../../shared/types';
-import { TOPIC_BY_ID, cleanTopics, inTopic, type TopicSource } from '../../shared/topics';
+import { TOPIC_BY_ID, activeTopics, inTopic, isFunQuestion, type TopicSource } from '../../shared/topics';
 import { normalizeBonus, normalizeTossup, type Bonus, type QuestionProvider, type Tossup } from './types';
 
 /** Filters narrowed to one topic (and, for QBReader, one of its slices). Only TopicMix builds these. */
@@ -8,6 +8,7 @@ export type Query = Filters & { topic?: string; source?: TopicSource };
 const QBREADER = process.env.QBREADER_URL ?? 'https://www.qbreader.org/api';
 
 function matchesFilters(q: Tossup | Bonus, f: Query): boolean {
+  if (f.noTopics && isFunQuestion(q)) return false;
   if (f.topic) {
     const t = TOPIC_BY_ID.get(f.topic);
     if (!t || !inTopic(q, t)) return false;
@@ -42,7 +43,7 @@ export class LocalProvider implements QuestionProvider {
   }
 
   async nextBonus(f: Filters, seen: Set<string>) {
-    const unseen = shuffle(this.bonuses).filter((b) => !seen.has(b.id));
+    const unseen = shuffle(this.bonuses).filter((b) => !seen.has(b.id) && !(f.noTopics && isFunQuestion(b)));
     // Fall back to any unseen bonus if none match the category filters.
     return unseen.find((b) => matchesFilters(b, f)) ?? unseen[0] ?? null;
   }
@@ -159,7 +160,7 @@ export class TopicMix implements QuestionProvider {
   constructor(private base: QuestionProvider, private local: QuestionProvider, private remote: boolean) {}
 
   private buckets(f: Filters): Query[] {
-    const topics = cleanTopics(f.topics);
+    const topics = activeTopics(f);
     if (!topics.length) return [f];
     const plain: Query[] = f.categories.length || f.subcategories.length ? [{ ...f, topics: [] }] : [];
     return shuffle([...plain, ...topics.map((topic) => ({ ...f, categories: [], subcategories: [], topics: [], topic }))]);

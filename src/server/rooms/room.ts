@@ -8,7 +8,7 @@ import { parseAnswerLine, type AnswerLine } from '../game/answerLine';
 import { computePlayerStats, computeTeamTotals, parseTossupText, scoreTossup, type Adjustment, type HeardEntry } from '../game/scoring';
 import { normalize, stripHtml, safeAnswerHtml } from '../game/text';
 import { LocalProvider, parseUpload, QBReaderProvider, TopicMix, shuffle } from '../questions/providers';
-import { TOPIC_BY_ID, TOPIC_BY_NAME, cleanTopics, inTopic } from '../../shared/topics';
+import { TOPIC_BY_ID, TOPIC_BY_NAME, activeTopics, cleanTopics, inTopic } from '../../shared/topics';
 import { CATALOG_BONUSES, CATALOG_TOSSUPS } from '../questions/catalog';
 import { LIGHTNING } from '../questions/catalog/lightning';
 import { SAMPLE_BONUSES, SAMPLE_TOSSUPS } from '../questions/sample';
@@ -57,7 +57,8 @@ const SETTING_LABELS: [keyof Settings, string, string][] = [
   ['tenValue', 'tossup value', ''],
   ['negValue', 'neg value', ''],
   ['bonusPartValue', 'bonus part value', ''],
-  ['showTextToPlayers', 'question text for players', ''],
+  ['showTextToPlayers', 'follow-along words for players', ''],
+  ['bigScreenWords', 'words on the big screen', ''],
   ['readerRules', 'reader rulings', ''],
   ['bounty', 'bounty tossups', ''],
 ];
@@ -378,12 +379,16 @@ export class Room {
   }
 
   private textVisibleTo(viewer: string) {
-    return !this.readerOnline() || viewer === this.s.readerId || this.s.settings.showTextToPlayers;
+    if (!this.readerOnline() || viewer === this.s.readerId) return true;
+    // The TV in the room follows its own switch: the question as it's read (never answers early), even while phones
+    // only listen, or listen-only on the TV while phones follow along.
+    if (viewer === SPECTATOR) return this.s.settings.bigScreenWords !== false;
+    return this.s.settings.showTextToPlayers;
   }
 
   /** The first of the room's picked topics this question belongs to, for the chip on the card. */
   private topicOf(q: Tossup): { topic?: { name: string; icon: string } } {
-    const t = cleanTopics(this.s.settings.filters.topics).map((id) => TOPIC_BY_ID.get(id)!).find((x) => inTopic(q, x));
+    const t = activeTopics(this.s.settings.filters).map((id) => TOPIC_BY_ID.get(id)!).find((x) => inTopic(q, x));
     return t ? { topic: { name: t.name, icon: t.icon } } : {};
   }
 
@@ -408,7 +413,7 @@ export class Room {
     // Built-in questions, loosening filters (difficulty, subcategory) the built-in set may have nothing for.
     const builtIn = async (): Promise<Q> => {
       const local = new TopicMix(sampleProvider, sampleProvider, false);
-      const loose: Filters = { categories: filters.categories, subcategories: [], topics: filters.topics, difficulties: [] };
+      const loose: Filters = { categories: filters.categories, subcategories: [], topics: filters.topics, noTopics: filters.noTopics, difficulties: [] };
       for (const f of [filters, loose]) {
         const q = await local[kind](f, seen);
         if (q) return q as Q;
@@ -920,9 +925,10 @@ export class Room {
   private questionsLabel() {
     const s = this.s.settings, f = s.filters;
     const source = { qbreader: 'QBReader', sample: 'the built-in questions', upload: 'the uploaded packet', lightning: 'the lightning round' }[s.source] ?? s.source;
-    const topics = cleanTopics(f.topics).map((id) => TOPIC_BY_ID.get(id)!.name);
+    const topics = activeTopics(f).map((id) => TOPIC_BY_ID.get(id)!.name);
     const cats = f.subcategories.length ? f.subcategories.join(', ') : f.categories.length ? f.categories.join(', ') : topics.length ? '' : 'all categories';
     const parts = [[cats, ...topics].filter(Boolean).join(', ')];
+    if (f.noTopics) parts.push('no topics');
     if (s.source === 'lightning' && f.difficulties.length) parts.push(`difficulty ${[...f.difficulties].sort((a, b) => a - b).join(', ')}`);
     if (s.source === 'qbreader') {
       if (f.difficulties.length) parts.push(`difficulty ${[...f.difficulties].sort((a, b) => a - b).join(', ')}`);
@@ -942,6 +948,14 @@ export class Room {
     const s = this.s.settings;
     const questionsKey = this.questionsKey();
     const before = { ...s };
+    // Where the words show while the reader reads (players' phones, the big screen) is the reader's call alone.
+    const readerKeys = ['showTextToPlayers', 'bigScreenWords'] as const;
+    const current = { showTextToPlayers: s.showTextToPlayers, bigScreenWords: s.bigScreenWords !== false };
+    if (by !== this.s.readerId && readerKeys.some((k) => typeof patch[k] === 'boolean' && patch[k] !== current[k])) {
+      if (Object.keys(patch).every((k) => (readerKeys as readonly string[]).includes(k))) fail('Only the reader chooses where the words show.');
+      patch = { ...patch };
+      for (const k of readerKeys) delete patch[k];
+    }
     if (patch.mode && patch.mode !== s.mode) {
       if (this.midGame()) fail('Change the mode between questions.');
       s.mode = patch.mode === 'teams' ? 'teams' : 'ffa';
@@ -953,7 +967,7 @@ export class Room {
     if (patch.bonusSeconds !== undefined) s.bonusSeconds = clamp(patch.bonusSeconds, 5, 60, s.bonusSeconds);
     if (patch.deadSeconds !== undefined) s.deadSeconds = clamp(patch.deadSeconds, 1, 30, s.deadSeconds);
     if (patch.gameLength !== undefined) s.gameLength = clamp(patch.gameLength, 0, 500, s.gameLength);
-    for (const k of ['powers', 'negs', 'bonuses', 'showTextToPlayers', 'readerRules', 'topicVote', 'bounty'] as const) {
+    for (const k of ['powers', 'negs', 'bonuses', 'showTextToPlayers', 'bigScreenWords', 'readerRules', 'topicVote', 'bounty'] as const) {
       if (typeof patch[k] === 'boolean') s[k] = patch[k]!;
     }
     if (!s.topicVote && this.s.vote) this.cancelVote();
@@ -973,6 +987,7 @@ export class Room {
         categories: Array.isArray(f.categories) ? f.categories.map(String).slice(0, 30) : s.filters.categories,
         subcategories: Array.isArray(f.subcategories) ? f.subcategories.map(String).slice(0, 60) : s.filters.subcategories,
         topics: Array.isArray(f.topics) ? cleanTopics(f.topics) : s.filters.topics ?? [],
+        ...(f.noTopics === true ? { noTopics: true } : {}),
         difficulties: Array.isArray(f.difficulties) ? f.difficulties.map(Number).filter((d) => d >= 0 && d <= 10) : s.filters.difficulties,
         minYear: f.minYear ? clamp(f.minYear, 1990, 2100, 0) || undefined : undefined,
         maxYear: f.maxYear ? clamp(f.maxYear, 1990, 2100, 0) || undefined : undefined,
@@ -1813,7 +1828,7 @@ export class Room {
     if (this.s.voteRun && this.s.voteRun.played < this.s.voteRun.total) return;
     this.s.voteRun = null;
     const f = this.s.settings.filters;
-    const topics = cleanTopics(f.topics).map((id) => TOPIC_BY_ID.get(id)!.name);
+    const topics = activeTopics(f).map((id) => TOPIC_BY_ID.get(id)!.name);
     // Picked categories and topics are on the ballot; with nothing picked, every category is.
     const pool = [...(f.categories.length ? f.categories : topics.length ? [] : Object.keys(CATEGORIES)), ...topics];
     if (pool.length < 2) return;

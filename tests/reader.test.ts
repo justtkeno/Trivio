@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Room, type RoomIO } from '../src/server/rooms/room';
 import type { QuestionProvider } from '../src/server/questions/types';
+import { SPECTATOR } from '../src/shared/types';
 
 function provider(): QuestionProvider {
   let n = 0;
@@ -107,5 +108,62 @@ describe('a reader who walks away (still connected)', () => {
     await vi.advanceTimersByTimeAsync(FIVE_MIN + 1000);
     expect(room.s.buzz?.awaiting).toBeFalsy();
     expect(room.s.rulings.at(-1)).toMatchObject({ playerId: player, correct: true });
+  });
+});
+
+describe('follow-along words for players', () => {
+  it('only the reader turns them on or off, and players get words at the reading speed', async () => {
+    const room = new Room('FOLL', io, { qbreader: provider() });
+    const host = room.join('Hal').playerId;
+    const reader = room.join('Rae').playerId;
+    const player = room.join('Pat').playerId;
+    room.setReader(reader, reader);
+    await flush();
+    expect(() => room.updateSettings(host, { showTextToPlayers: true })).toThrow('Only the reader');
+    // Mixed in with other rules (a preset, a full settings save) the host's choice is left out and the rest applies.
+    room.updateSettings(host, { showTextToPlayers: true, wpm: 300 });
+    expect(room.s.settings).toMatchObject({ showTextToPlayers: false, wpm: 300 });
+    room.updateSettings(reader, { showTextToPlayers: true, wpm: 120 });
+    room.start(reader);
+    await flush();
+    await vi.advanceTimersByTimeAsync(3000);
+    const seen = room.snapshot(player).tossup!;
+    expect(seen.textVisible).toBe(true);
+    expect(seen.revealed[0]).toBe('Question');
+    expect(seen.revealed.length).toBe(room.s.tossup!.revealed);
+    room.updateSettings(reader, { showTextToPlayers: false });
+    expect(room.snapshot(player).tossup?.textVisible).toBe(false);
+    expect(room.snapshot(player).tossup?.revealed[0]).toBe('');
+  });
+});
+
+describe('the big screen with a reader', () => {
+  it('shows the words as they are read but never the answer early; only the reader turns it off', async () => {
+    const room = new Room('TVTV', io, { qbreader: provider() });
+    const host = room.join('Hal').playerId;
+    const reader = room.join('Rae').playerId;
+    const player = room.join('Pat').playerId;
+    room.setReader(reader, reader);
+    await flush();
+    room.start(reader);
+    await flush();
+    await vi.advanceTimersByTimeAsync(3000);
+    const tv = room.snapshot(SPECTATOR).tossup!;
+    expect(tv.textVisible).toBe(true);
+    expect(tv.revealed[0]).toBe('Question');
+    expect(tv.words).toBeUndefined();
+    expect(tv.answerHtml).toBeUndefined();
+    expect(room.snapshot(player).tossup?.textVisible).toBe(false); // phones still only listen
+    expect(() => room.updateSettings(host, { bigScreenWords: false })).toThrow('Only the reader');
+    room.updateSettings(reader, { bigScreenWords: false });
+    expect(room.snapshot(SPECTATOR).tossup?.textVisible).toBe(false);
+    // Each screen follows its own switch: phones following along don't put the words back on the TV.
+    room.updateSettings(reader, { showTextToPlayers: true });
+    expect(room.snapshot(player).tossup?.textVisible).toBe(true);
+    expect(room.snapshot(SPECTATOR).tossup?.textVisible).toBe(false);
+    room.updateSettings(reader, { showTextToPlayers: false });
+    // A room saved before the setting existed shows the words.
+    delete room.s.settings.bigScreenWords;
+    expect(room.snapshot(SPECTATOR).tossup?.textVisible).toBe(true);
   });
 });

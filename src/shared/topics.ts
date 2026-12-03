@@ -52,3 +52,10 @@ export function inTopic(q: Topical, t: Topic): boolean {
 
 /** Keep only known topic ids, once each. */
 export const cleanTopics = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.map(String).filter((id) => TOPIC_BY_ID.has(id)))] : []);
+
+/** Fun topics have no QBReader equivalent: Trivio's own questions, not the kind real quiz bowl asks. */
+export const FUN_TOPIC_IDS = new Set(TOPICS.filter((t) => !t.sources.length).map((t) => t.id));
+/** A question written for (or tagged with) a fun topic. */
+export const isFunQuestion = (q: { topics?: string[] }) => !!q.topics?.some((id) => FUN_TOPIC_IDS.has(id));
+/** The topics a set of filters actually uses: none while topics are switched off. */
+export const activeTopics = (f: { topics?: string[]; noTopics?: boolean }): string[] => (f.noTopics ? [] : cleanTopics(f.topics));

@@ -99,3 +99,43 @@ describe('topics in a room', () => {
     expect(room.s.vote?.options.sort()).toEqual(['Animals', 'Food & Drink', 'Minecraft']);
   });
 });
+
+describe('topics switched off', () => {
+  const off = { ...f0, noTopics: true };
+  const isFun = (q: { topics?: string[] } | null) => !!q?.topics?.some((id) => ['food', 'animals', 'superheroes', 'memes', 'minecraft'].includes(id));
+
+  it('never serve a built-in question written for a fun topic', async () => {
+    expect(CATALOG_TOSSUPS.some(isFun)).toBe(true);
+    const local = new LocalProvider(CATALOG_TOSSUPS, []);
+    const seen = new Set<string>();
+    for (let i = 0; i < 400; i++) {
+      const q = await local.nextTossup(off, seen);
+      if (!q) break;
+      expect(isFun(q), q.id).toBe(false);
+      seen.add(q.id);
+    }
+    expect(seen.size).toBeGreaterThan(50);
+    // Lightning too.
+    const lightning = new LocalProvider(LIGHTNING, []);
+    const ls = new Set<string>();
+    for (let q = await lightning.nextTossup(off, ls); q; q = await lightning.nextTossup(off, ls)) { expect(isFun(q), q.id).toBe(false); ls.add(q.id); }
+  });
+
+  it('skip picked topics, which come back when topics are switched on', async () => {
+    const local = new LocalProvider(CATALOG_TOSSUPS, []);
+    const mix = new TopicMix(local, local, false);
+    const q = await mix.nextTossup({ ...off, topics: ['minecraft'] }, new Set());
+    expect(isFun(q)).toBe(false);
+    const on = await mix.nextTossup({ ...f0, topics: ['minecraft'] }, new Set());
+    expect(on?.topics).toContain('minecraft');
+  });
+
+  it('the room keeps the switch and says so when it changes mid-game', () => {
+    const room = new Room('NOTP', { emitEach: () => {}, emitTo: () => {} } as RoomIO);
+    const host = room.join('Hal').playerId;
+    room.updateSettings(host, { filters: { ...f0, topics: ['food'], noTopics: true } });
+    expect(room.s.settings.filters).toMatchObject({ topics: ['food'], noTopics: true });
+    room.updateSettings(host, { filters: { ...f0, topics: ['food'] } });
+    expect(room.s.settings.filters.noTopics).toBeUndefined();
+  });
+});

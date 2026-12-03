@@ -86,7 +86,7 @@ Anyone can click **Be the reader** in the lobby. The reader:
 - can open **Review** to go back over previous questions before continuing
 - runs the room like the host: **📚 Change questions** on the Up next card switches the source, categories, subcategories or difficulty mid-match (the current tossup finishes, the next one uses the new questions, and chat tells everyone), and in the lobby the reader can add, rename and remove teams, move players between teams, pick captains, and hand the reader seat to someone else
 
-By default players don't see the text while the reader reads (they listen). Turn on "Show question text to players" to show it.
+By default players don't see the text while the reader reads (they listen). The reader can turn on **Players follow along on their phones** (in the lobby, in their controls while reading, or under Room settings → Reader), and the words then appear on players' screens at the reader's speed, along with the cursor. **Words on the big screen** (on unless the reader turns it off) does the same for the big-screen view on a TV. Only the reader can change either, at any time, even mid-question.
 
 ### Managing players
 
@@ -102,7 +102,7 @@ Everyone sees a note in chat when one of these happens. None of them are availab
 
 ### Big screen, pause and restarts
 
-- **Big-screen view**: open `/watch/CODE` (or **📺 Big-screen view** in the lobby or ⋯ menu) on a projector or TV. It shows the question, buzzes and a large scoreboard, and never joins as a player.
+- **Big-screen view**: open `/watch/CODE` (or **📺 Big-screen view** in the lobby or ⋯ menu) on a projector or TV. It shows the question, buzzes and a large scoreboard, and never joins as a player. It never shows an answer before the question ends. With a reader, it shows the words as they're read (turn off **Words on the big screen** for listen-only), even while players' phones only listen, so the reader can keep the answers on their own screen and put the big-screen view on the TV: open the address in the TV's browser, or open it on the reader's computer and cast that tab or drag the window to the TV.
 - **Pause**: the host or reader can pause the whole game (❚❚ in the top bar). Every clock freezes, including answer and bonus timers.
 - **Restarts**: rooms are saved to `data/rooms-<port>.json` every few seconds (set `DATA_DIR` to move it). After a restart, a running game comes back paused, players rejoin with their saved seat, and the old host keeps the host seat for 2 minutes. On free hosting with no persistent disk, a redeploy still wipes the file.
 
@@ -142,7 +142,7 @@ Every ruling appears in the **Rulings** tab. Any player can protest one, and the
 ## Questions
 
 - **QBReader** (default): random questions from https://www.qbreader.org/api-docs with category, subcategory, difficulty (1 = middle school … 10 = open) and year filters. Category names live in `src/shared/types.ts` (`CATEGORIES`). Edit them there if QBReader renames one.
-- **Topics**: Settings → **Topics** picks standalone categories, mixed with each other and with any categories you pick: 🎮 Video Games, 🎬 Movies, 🎵 Music, 📺 TV, 🏅 Sports, 🪐 Space, ➗ Math, 💻 Computers & Tech, 🎭 Broadway & Musicals, 💰 Money & Economics, 🧠 Psychology, 🐉 Myths & Legends (all from QBReader, plus built-in questions), and 🍕 Food & Drink, 🐾 Animals, 🦸 Superheroes & Comics, 😂 Internet & Memes, ⛏️ Minecraft (built-in questions only). The question card shows which topic each question came from, and party-mode votes can pick between your topics. Uploaded packets can tag questions with `"topics": ["food"]`.
+- **Topics**: Settings → **Topics** picks standalone categories, mixed with each other and with any categories you pick: 🎮 Video Games, 🎬 Movies, 🎵 Music, 📺 TV, 🏅 Sports, 🪐 Space, ➗ Math, 💻 Computers & Tech, 🎭 Broadway & Musicals, 💰 Money & Economics, 🧠 Psychology, 🐉 Myths & Legends (all from QBReader, plus built-in questions), and 🍕 Food & Drink, 🐾 Animals, 🦸 Superheroes & Comics, 😂 Internet & Memes, ⛏️ Minecraft (built-in questions only). The question card shows which topic each question came from, and party-mode votes can pick between your topics. Uploaded packets can tag questions with `"topics": ["food"]`. Turn off **Use topics** at the top of the tab (Room settings or Practice settings) for only the usual quiz bowl categories: picked topics are skipped (and come back when it's switched on again) and the built-in questions written for the fun topics (Food & Drink, Animals, Superheroes & Comics, Internet & Memes, Minecraft) never come up.
 - **Sample packet**: 12 original tossups and 6 bonuses built in, so the app works offline.
 - **Upload**: a JSON file like `examples/sample-packet.json`:
 

@@ -15,6 +15,11 @@ export interface Filters {
   subcategories: string[];
   /** Standalone topics (ids from shared/topics.ts). Mixed with the categories above; missing means none. */
   topics?: string[];
+  /**
+   * Topics switched off: only the usual quiz bowl categories. Picked topics are ignored (kept for when they're switched
+   * back on) and built-in questions written for fun topics never come up. Missing means topics are on.
+   */
+  noTopics?: boolean;
   difficulties: number[];
   minYear?: number;
   maxYear?: number;
@@ -36,8 +41,14 @@ export interface Settings {
   bonusPartValue: number;
   source: SourceKind;
   filters: Filters;
-  /** Only matters when someone holds the reader seat. */
+  /** Only matters when someone holds the reader seat: players follow along with the words, at the reading speed. Only the reader changes it. */
   showTextToPlayers: boolean;
+  /**
+   * Only matters when someone holds the reader seat: the big-screen view (/watch/CODE, on a TV) shows the words as
+   * they're read, whatever players' phones show. Never answers before a tossup ends. Only the reader changes it.
+   * Missing (rooms saved before it existed) means on.
+   */
+  bigScreenWords?: boolean;
   /** When a reader is present, the reader rules on answers (auto-check is a suggestion). */
   readerRules: boolean;
   /** No reader: between tossups, players vote on the next tossup's category. */
@@ -64,6 +75,7 @@ export const DEFAULT_SETTINGS: Settings = {
   source: 'qbreader',
   filters: { categories: [], subcategories: [], topics: [], difficulties: [] },
   showTextToPlayers: false,
+  bigScreenWords: true,
   readerRules: true,
   topicVote: false,
   gameLength: 0,
