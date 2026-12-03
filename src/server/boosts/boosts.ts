@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import pg from 'pg';
-import { BOOST_MAX_MINUTES, BOOST_MAX_MULTIPLIER, type BoostView, type XpBoost } from '../../shared/levels';
+import { BOOST_KINDS, BOOST_MAX_MINUTES, BOOST_MAX_MULTIPLIER, type BoostKind, type BoostView, type XpBoost } from '../../shared/levels';
 
 /** Where boosts are kept, so a restart (or the free plan waking up) doesn't end one early. */
 export interface BoostStore {
@@ -44,7 +44,7 @@ export class FileBoostStore implements BoostStore {
   }
 }
 
-interface Row { id: string; multiplier: number; started_at: string; ends_at: string; account_id: string | null; username: string | null }
+interface Row { id: string; kind: string | null; multiplier: number; started_at: string; ends_at: string; account_id: string | null; username: string | null }
 
 export class PgBoostStore implements BoostStore {
   private pool: pg.Pool;
@@ -58,14 +58,15 @@ export class PgBoostStore implements BoostStore {
       id TEXT PRIMARY KEY, multiplier REAL NOT NULL, started_at BIGINT NOT NULL, ends_at BIGINT NOT NULL,
       account_id TEXT, username TEXT
     )`);
+    await this.pool.query(`ALTER TABLE xp_boosts ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'xp'`);
   }
   async all() {
     const r = await this.pool.query<Row>('SELECT * FROM xp_boosts WHERE ends_at > $1', [Date.now() - 86_400_000]);
-    return r.rows.map((x) => ({ id: x.id, multiplier: Number(x.multiplier), startedAt: Number(x.started_at), endsAt: Number(x.ends_at), accountId: x.account_id, username: x.username }));
+    return r.rows.map((x) => ({ id: x.id, kind: x.kind === 'stars' ? 'stars' as const : 'xp' as const, multiplier: Number(x.multiplier), startedAt: Number(x.started_at), endsAt: Number(x.ends_at), accountId: x.account_id, username: x.username }));
   }
   async add(b: XpBoost) {
-    await this.pool.query('INSERT INTO xp_boosts (id, multiplier, started_at, ends_at, account_id, username) VALUES ($1,$2,$3,$4,$5,$6)',
-      [b.id, b.multiplier, b.startedAt, b.endsAt, b.accountId, b.username]);
+    await this.pool.query('INSERT INTO xp_boosts (id, kind, multiplier, started_at, ends_at, account_id, username) VALUES ($1,$2,$3,$4,$5,$6,$7)',
+      [b.id, b.kind ?? 'xp', b.multiplier, b.startedAt, b.endsAt, b.accountId, b.username]);
   }
   async end(id: string, at: number) {
     return !!(await this.pool.query('UPDATE xp_boosts SET ends_at = $2 WHERE id = $1 AND ends_at > $2', [id, at])).rowCount;
@@ -75,8 +76,10 @@ export class PgBoostStore implements BoostStore {
 
 export class BoostError extends Error {}
 
+const kindOf = (b: XpBoost): BoostKind => b.kind ?? 'xp';
+
 /**
- * XP boosts a site admin starts: a multiplier for everyone or one account, for a while. Kept in memory
+ * XP and star boosts a site admin starts: a multiplier for everyone or one account, for a while. Kept in memory
  * (read from the store at startup) so games can look them up without a database trip.
  */
 export class Boosts {
@@ -91,29 +94,32 @@ export class Boosts {
       .catch((e) => console.error('Boosts unavailable:', e));
   }
 
-  /** Running boosts, soonest to end first. */
-  active(now = Date.now()) { return this.list.filter((b) => b.startedAt <= now && b.endsAt > now).sort((a, b) => a.endsAt - b.endsAt); }
-
-  /** The XP multiplier for an account right now: the biggest boost on everyone or on them. 1 when none. */
-  multiplierFor(accountId: string | null | undefined, now = Date.now()) {
-    return Math.max(1, ...this.active(now).filter((b) => !b.accountId || b.accountId === accountId).map((b) => b.multiplier));
+  /** Running boosts (of one kind, if given), soonest to end first. */
+  active(now = Date.now(), kind?: BoostKind) {
+    return this.list.filter((b) => b.startedAt <= now && b.endsAt > now && (!kind || kindOf(b) === kind)).sort((a, b) => a.endsAt - b.endsAt);
   }
 
-  /** What a player (or a guest, with no account) sees. */
-  viewFor(accountId: string | null | undefined, now = Date.now()): BoostView | null {
-    const mine = this.active(now).filter((b) => !b.accountId || b.accountId === accountId);
+  /** The XP (or star) multiplier for an account right now: the biggest boost on everyone or on them. 1 when none. */
+  multiplierFor(accountId: string | null | undefined, kind: BoostKind = 'xp', now = Date.now()) {
+    return Math.max(1, ...this.active(now, kind).filter((b) => !b.accountId || b.accountId === accountId).map((b) => b.multiplier));
+  }
+
+  /** What a player (or a guest, with no account) sees of one kind of boost. */
+  viewFor(accountId: string | null | undefined, kind: BoostKind = 'xp', now = Date.now()): BoostView | null {
+    const mine = this.active(now, kind).filter((b) => !b.accountId || b.accountId === accountId);
     if (!mine.length) return null;
     const best = mine.reduce((a, b) => (b.multiplier > a.multiplier || (b.multiplier === a.multiplier && b.endsAt > a.endsAt) ? b : a));
     return { multiplier: best.multiplier, endsAt: best.endsAt, personal: !!best.accountId };
   }
 
-  async start(input: { multiplier?: unknown; minutes?: unknown }, account: { id: string; username: string } | null) {
+  async start(input: { multiplier?: unknown; minutes?: unknown; kind?: unknown }, account: { id: string; username: string } | null) {
+    const kind: BoostKind = input.kind === undefined ? 'xp' : BOOST_KINDS.includes(input.kind as BoostKind) ? input.kind as BoostKind : (() => { throw new BoostError('Pick XP or stars.'); })();
     const multiplier = Math.round(Number(input.multiplier) * 10) / 10;
     const minutes = Math.round(Number(input.minutes));
     if (!(multiplier > 1 && multiplier <= BOOST_MAX_MULTIPLIER)) throw new BoostError(`Pick a boost above 1× and up to ${BOOST_MAX_MULTIPLIER}×.`);
     if (!(minutes >= 1 && minutes <= BOOST_MAX_MINUTES)) throw new BoostError('Pick a length from 1 minute to 7 days.');
     const now = Date.now();
-    const b: XpBoost = { id: randomBytes(6).toString('hex'), multiplier, startedAt: now, endsAt: now + minutes * 60_000, accountId: account?.id ?? null, username: account?.username ?? null };
+    const b: XpBoost = { id: randomBytes(6).toString('hex'), kind, multiplier, startedAt: now, endsAt: now + minutes * 60_000, accountId: account?.id ?? null, username: account?.username ?? null };
     await this.ready;
     await this.store.add(b);
     this.list = [...this.list.filter((x) => x.endsAt > now - 86_400_000), b];

@@ -3,9 +3,11 @@ import { adminDeleteAccount, adminResetProfile, adminUnlockBadges } from '../acc
 import { call } from '../socket';
 import { useAccount } from '../account';
 import { AdminXp } from './AdminXp';
+import { AdminStars } from './AdminStars';
+import { STAR } from '../../shared/stars';
 
 interface OnlinePerson { key: string; name: string; username: string | null; admin: boolean; screens: number; rooms: string[]; busy: boolean }
-interface Found { key: string; username: string; displayName: string; createdAt: number; admin: boolean; email: boolean; emailVerified: boolean; usernameChangedAt: number | null; online: boolean; xp: number | null; level: number | null }
+interface Found { key: string; username: string; displayName: string; createdAt: number; admin: boolean; email: boolean; emailVerified: boolean; usernameChangedAt: number | null; online: boolean; xp: number | null; level: number | null; stars: number | null }
 
 type Run = (fn: () => Promise<string | void>) => Promise<void>;
 
@@ -16,6 +18,7 @@ export function AdminPlayers({ run, busy }: { run: Run; busy: boolean }) {
   const [found, setFound] = useState<Found[] | null>(null);
   const { me } = useAccount();
   const setLevelOf = (username: string, xp: number, level: number) => setFound((f) => f?.map((x) => (x.username === username ? { ...x, xp, level } : x)) ?? null);
+  const setStarsOf = (username: string, stars: number) => setFound((f) => f?.map((x) => (x.username === username ? { ...x, stars } : x)) ?? null);
 
   const loadOnline = () => call<{ people: OnlinePerson[] }>('site:online').then((r) => setOnline(r.people), () => {});
   useEffect(() => {
@@ -101,11 +104,14 @@ export function AdminPlayers({ run, busy }: { run: Run; busy: boolean }) {
                 Joined {new Date(u.createdAt).toLocaleDateString()} · {u.email ? (u.emailVerified ? 'email confirmed' : 'email not confirmed') : 'no email'}
                 {u.usernameChangedAt ? ` · renamed ${new Date(u.usernameChangedAt).toLocaleDateString()}` : ''}
                 {u.level != null ? ` · level ${u.level} (${(u.xp ?? 0).toLocaleString()} XP)` : ''}
+                {u.stars != null ? ` · ${u.stars.toLocaleString()} ${STAR}` : ''}
               </div>
             </div>
             {(!u.admin || u.username === me?.username) && (
               <div className="row gap admin-list-actions">
                 <AdminXp username={u.username} mine={u.username === me?.username} run={run} busy={busy} onChange={(xp, level) => setLevelOf(u.username, xp, level)} />
+                <AdminStars username={u.username} mine={u.username === me?.username} run={run} busy={busy} onChange={(stars) => setStarsOf(u.username, stars)} />
+                <a className="btn small ghost" href={`/u/${u.username}`} target="_blank" rel="noreferrer" title="Give Shop items from their profile's admin card">Shop items…</a>
               </div>
             )}
             {!u.admin && (

@@ -79,9 +79,16 @@ accounts.findDaily = async (accountId, at, points) => {
 
 // XP boosts from the admin panel: games use the boost when their XP is added, and every screen shows the one on them.
 const boosts = new Boosts(process.env.DATABASE_URL ? new PgBoostStore(process.env.DATABASE_URL) : new FileBoostStore(join(DATA_DIR, `boosts-${PORT}.json`)));
-accounts.boostFor = (accountId) => boosts.multiplierFor(accountId);
+accounts.boostFor = (accountId) => boosts.multiplierFor(accountId, 'xp');
+accounts.starBoostFor = (accountId) => boosts.multiplierFor(accountId, 'stars');
+/** Tell a socket which XP and star boosts are on it. */
+const sendBoosts = (s: import('socket.io').Socket) => {
+  const id = accounts.of(s)?.id;
+  s.emit('xp:boost', boosts.viewFor(id, 'xp'));
+  s.emit('stars:boost', boosts.viewFor(id, 'stars'));
+};
 boosts.onChange = () => {
-  for (const s of io.sockets.sockets.values()) s.emit('xp:boost', boosts.viewFor(accounts.of(s)?.id));
+  for (const s of io.sockets.sockets.values()) sendBoosts(s);
 };
 
 // Everyone's ping, measured here: each seated socket answers a tiny message when it sits down and every 10 s after.
@@ -434,7 +441,7 @@ io.on('connection', (socket) => {
   on('time', (ack: (t: number) => void) => typeof ack === 'function' && ack(Date.now()));
   // The client's own ping chip times this round trip.
   on('net:echo', (ack: () => void) => typeof ack === 'function' && ack());
-  void boosts.ready.then(() => socket.emit('xp:boost', boosts.viewFor(accounts.of(socket)?.id)));
+  void boosts.ready.then(() => sendBoosts(socket));
 
   /** Moving to another room: stop getting the old room's updates, and go offline there unless another tab is still in it. */
   const leaveSeat = (code: string, playerId: string) => {
@@ -781,7 +788,7 @@ io.on('connection', (socket) => {
 
   // ---------- Abuse tab: XP boosts ----------
 
-  const boostList = () => boosts.active().map((b) => ({ id: b.id, multiplier: b.multiplier, startedAt: b.startedAt, endsAt: b.endsAt, username: b.username }));
+  const boostList = () => boosts.active().map((b) => ({ id: b.id, kind: b.kind ?? 'xp', multiplier: b.multiplier, startedAt: b.startedAt, endsAt: b.endsAt, username: b.username }));
 
   on('site:boosts', (ack: Ack) => {
     if (typeof ack !== 'function' || !siteAdmin(ack)) return;
@@ -789,7 +796,7 @@ io.on('connection', (socket) => {
   });
 
   // Start a boost for everyone (no username) or one account.
-  on('site:boostStart', async (p: { multiplier?: unknown; minutes?: unknown; username?: unknown } | undefined, ack: Ack) => {
+  on('site:boostStart', async (p: { multiplier?: unknown; minutes?: unknown; username?: unknown; kind?: unknown } | undefined, ack: Ack) => {
     if (typeof ack !== 'function') return;
     const admin = siteAdmin(ack);
     if (!admin) return;
@@ -798,7 +805,7 @@ io.on('connection', (socket) => {
       const who = name ? await accounts.findAccount(name) : null;
       if (name && !who) return ack({ ok: false, error: `No player called @${name.replace(/^@/, '')}.` });
       const b = await boosts.start(p ?? {}, who);
-      console.log(`Admin @${admin.username} started a ${b.multiplier}× XP boost for ${who ? `@${who.username}` : 'everyone'} until ${new Date(b.endsAt).toISOString()}`);
+      console.log(`Admin @${admin.username} started a ${b.multiplier}× ${b.kind === 'stars' ? 'star' : 'XP'} boost for ${who ? `@${who.username}` : 'everyone'} until ${new Date(b.endsAt).toISOString()}`);
       ack({ ok: true, boosts: boostList() });
     } catch (e) {
       if (!(e instanceof BoostError)) console.error('site:boostStart failed:', e);

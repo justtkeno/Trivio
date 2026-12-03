@@ -78,6 +78,8 @@ export interface GameRecord {
   xpBoost?: number;
   /** Stars the game paid (after the solo limit). */
   stars?: number;
+  /** An admin's star boost that was running when the game ended (2 = double stars). */
+  starBoost?: number;
   /** True when this game was a survival run. */
   survival?: boolean;
   /** Counts for the leaderboards: an ordinary game with no scores changed by hand and no uploaded packet. */
@@ -156,6 +158,9 @@ export interface PublicProfile extends Look {
   /** Site admins only: titles and badges given to this account (for the admin's Titles and Badges controls). */
   grantedTitles?: string[];
   grantedBadges?: string[];
+  /** Site admins only: their stars and Shop items (for the admin's Stars and Shop items controls). */
+  stars?: number;
+  ownedItems?: string[];
   /** The title shown with their name, if they equipped one. */
   title?: string | null;
 }

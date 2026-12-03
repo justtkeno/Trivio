@@ -33,7 +33,7 @@ const scoresCount = (g: GameRecord) => !!(g.ranked || g.daily || g.survival);
 /** Games that count toward the 24-hour solo limit. */
 export const isSoloGame = (g: GameRecord) => !g.versus && !g.daily;
 
-/** What one finished game pays, in parts, before the solo limit. A running XP boost boosts stars too. */
+/** What one finished game pays, in parts, before the solo limit. A star boost (admin Abuse tab) multiplies it. */
 export function starParts(g: GameRecord): XpPart[] {
   const parts: XpPart[] = [];
   const add = (label: string, n: number) => { if (n > 0) parts.push({ label, xp: Math.round(n) }); };
@@ -43,8 +43,8 @@ export function starParts(g: GameRecord): XpPart[] {
     if (g.won) add('Win', WIN_STARS);
   }
   if (g.daily) add('Daily challenge', DAILY_STARS);
-  const boost = g.xpBoost ?? 1;
-  if (boost > 1) add(`${fmtMultiplier(boost)} boost`, parts.reduce((n, p) => n + p.xp, 0) * (boost - 1));
+  const boost = g.starBoost ?? 1;
+  if (boost > 1) add(`${fmtMultiplier(boost)} star boost`, parts.reduce((n, p) => n + p.xp, 0) * (boost - 1));
   return parts;
 }
 

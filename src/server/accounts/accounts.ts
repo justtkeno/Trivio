@@ -8,7 +8,7 @@ import {
 } from '../../shared/accounts';
 import {
   AVATAR_FRAMES, BADGES, BADGE_BY_ID, PROFILE_COLORS, VISIBILITIES, badgesFor, cleanGrantedTitles, titleName, titleOptions, cleanPinned, colorById, earnedIds, frameById, isColor, isFrame, isUnlocked,
-  lookFor, rewardLevel, shopItem, unlockHint, type Reward, type Visibility,
+  lookFor, rewardLevel, SHOP_ITEMS, shopItem, unlockHint, type Reward, type Visibility,
 } from '../../shared/profile';
 import { XP_PER_STARTING_STAR, isJingle, isSoloGame, ownedJingle, starsForGame, shopKey } from '../../shared/stars';
 import { MAX_LEVEL, levelFor, unlockedBetween, xpAtLevel, xpForGame, type LevelInfo } from '../../shared/levels';
@@ -43,8 +43,8 @@ export interface SocketAccount { id: string; username: string; admin: boolean; t
 /** XP one account got from a finished game. */
 export interface XpGain {
   accountId: string; gained: number; before: LevelInfo; after: LevelInfo; unlocked: string[]; boost?: number;
-  /** Stars this game paid, the balance after, and whether the 24-hour solo limit cut them. */
-  stars?: { gained: number; total: number; capped?: boolean };
+  /** Stars this game paid, the balance after, whether the 24-hour solo limit cut them, and a running star boost. */
+  stars?: { gained: number; total: number; capped?: boolean; boost?: number };
 }
 
 /** The most stars an admin can give or take at once. */
@@ -254,8 +254,12 @@ export class Accounts {
   /** How account email goes out: gmail, smtp, console, or off. */
   get mailKind() { return this.mailer ? this.mailer.kind ?? 'custom' : 'off'; }
 
-  /** After badges or XP were taken away: a color, frame or title they no longer unlock goes back to the default. */
+  /** After badges, XP or Shop items were taken away: a color, frame, title or jingle they no longer unlock goes back to the default. */
   private async relock(u: User, after: User) {
+    if (u.jingle && !ownedJingle(u.jingle, after.owned)) {
+      await this.store.updateUser(u.id, { jingle: null });
+      this.onJingle?.(u.id, null);
+    }
     if (!u.color && !u.frame && !u.title) return;
     const earned = await this.earnedBadges(after);
     const { color, frame } = lookOf(after, earned);
@@ -312,6 +316,8 @@ export class Accounts {
 
   /** The XP boost on an account right now (1 when none), set by the server from `Boosts`. */
   boostFor?: (accountId: string) => number;
+  /** The star boost on an account right now (1 when none), set by the server from `Boosts`. */
+  starBoostFor?: (accountId: string) => number;
   /** Called after someone picks a victory jingle, so the rooms they sit in play the new one. */
   onJingle?: (accountId: string, jingle: string | null) => void;
   /** Called after an admin changes someone's XP, so their open screens and rooms show the new level. */
@@ -416,7 +422,8 @@ export class Accounts {
       // A running XP boost is saved with the game, so its XP survives working the total out again.
       entries = entries.map((e) => {
         const m = this.boostFor?.(e.accountId) ?? 1;
-        return m > 1 ? { ...e, game: { ...e.game, xpBoost: m } } : e;
+        const sm = this.starBoostFor?.(e.accountId) ?? 1;
+        return m > 1 || sm > 1 ? { ...e, game: { ...e.game, ...(m > 1 ? { xpBoost: m } : {}), ...(sm > 1 ? { starBoost: sm } : {}) } } : e;
       });
       entries = await this.payStars(entries);
       await this.store.addGames(entries.map((e) => ({ userId: e.accountId, game: e.game })));
@@ -442,9 +449,10 @@ export class Accounts {
         const starGain = mine.reduce((k, e) => k + (e.game.stars ?? 0), 0);
         const starTotal = starGain ? await this.store.addStars(accountId, starGain) : (await this.store.userById(accountId))?.stars ?? null;
         const capped = mine.some((e) => this.cappedGames.has(e.game));
+        const starBoost = Math.max(1, ...mine.map((e) => e.game.starBoost ?? 1));
         out.push({
           accountId, gained: n, before, after, unlocked: unlockedBetween(before.level, after.level, LEVEL_REWARDS), ...(boost > 1 ? { boost } : {}),
-          ...(starTotal != null ? { stars: { gained: starGain, total: starTotal, ...(capped ? { capped: true } : {}) } } : {}),
+          ...(starTotal != null ? { stars: { gained: starGain, total: starTotal, ...(capped ? { capped: true } : {}), ...(starBoost > 1 ? { boost: starBoost } : {}) } } : {}),
         });
       } catch (e) {
         console.error('Could not add XP:', e);
@@ -529,7 +537,7 @@ export class Accounts {
       badges: [],
       levelInfo: levelFor(u.xp ?? 0),
       ...(privileged ? { visibility } : {}),
-      ...(viewer && isAdmin(viewer) ? { badgesUnlocked: BADGES.every((b) => u.grantedBadges?.includes(b.id)), grantedBadges: u.grantedBadges ?? [], grantedTitles: u.titles ?? [] } : {}),
+      ...(viewer && isAdmin(viewer) ? { badgesUnlocked: BADGES.every((b) => u.grantedBadges?.includes(b.id)), grantedBadges: u.grantedBadges ?? [], grantedTitles: u.titles ?? [], stars: await this.starsOf(u), ownedItems: u.owned ?? [] } : {}),
     };
     p.badges = badgesFor({ games, p, granted: u.grantedBadges });
     const earned = earnedIds(p.badges);
@@ -1023,18 +1031,49 @@ export class Accounts {
       res.json({ ok: true, levelInfo: after });
     }));
 
-    /** Give or take away stars (admins included, yourself too): { add } (negative takes away, never below 0). */
+    /**
+     * Change an account's stars (admins included, yourself too): { add } (negative takes away, never below 0) or
+     * { set } (an exact balance).
+     */
     r.post('/admin/users/:username/stars', wrap(async (req, res) => {
       const me = await this.userFrom(req.headers.cookie);
       if (!me || !isAdmin(me)) return res.status(403).json({ error: 'Admins only.' });
       const u = await this.store.userByName(String(req.params.username));
       if (!u) return res.status(404).json({ error: 'No player with that username.' });
-      const add = Math.trunc(Number(req.body?.add));
-      if (!Number.isFinite(add) || add === 0 || Math.abs(add) > STARS_ADMIN_MAX) return res.status(400).json({ error: `Pick an amount between 1 and ${STARS_ADMIN_MAX.toLocaleString('en-US')}.` });
-      await this.starsOf(u);
-      const stars = (await this.store.addStars(u.id, add)) ?? 0;
-      console.log(`Admin @${me.username} ${add > 0 ? 'gave' : 'took'} ${Math.abs(add)} stars ${add > 0 ? 'to' : 'from'} @${u.username} (now ${stars})`);
+      const have = await this.starsOf(u);
+      const b = req.body ?? {};
+      let add: number;
+      if ('set' in b) {
+        const set = Math.trunc(Number(b.set));
+        if (!Number.isFinite(set) || set < 0 || set > STARS_ADMIN_MAX) return res.status(400).json({ error: `Pick a balance from 0 to ${STARS_ADMIN_MAX.toLocaleString('en-US')}.` });
+        add = set - have;
+      } else {
+        add = Math.trunc(Number(b.add));
+        if (!Number.isFinite(add) || add === 0 || Math.abs(add) > STARS_ADMIN_MAX) return res.status(400).json({ error: `Pick an amount between 1 and ${STARS_ADMIN_MAX.toLocaleString('en-US')}.` });
+      }
+      const stars = add ? (await this.store.addStars(u.id, add)) ?? 0 : have;
+      console.log(`Admin @${me.username} ${add >= 0 ? 'gave' : 'took'} ${Math.abs(add)} stars ${add >= 0 ? 'to' : 'from'} @${u.username} (now ${stars})`);
       res.json({ ok: true, stars });
+    }));
+
+    /**
+     * Set exactly which Shop items an account has (admins included, yourself too): { items: ['frame:orbit', ...] }.
+     * Any Shop jingle, frame or color, free; never the owner's own. Taking away one they wear puts it back to the default.
+     */
+    r.post('/admin/users/:username/items', wrap(async (req, res) => {
+      const me = await this.userFrom(req.headers.cookie);
+      if (!me || !isAdmin(me)) return res.status(403).json({ error: 'Admins only.' });
+      const u = await this.store.userByName(String(req.params.username));
+      if (!u) return res.status(404).json({ error: 'No player with that username.' });
+      if (!Array.isArray(req.body?.items)) return res.status(400).json({ error: 'Say which items they should have.' });
+      const want = new Set(req.body.items.map(String));
+      const owned = SHOP_ITEMS.map((i) => i.key).filter((k) => want.has(k));
+      await this.store.updateUser(u.id, { owned });
+      await this.xpOf(u);
+      await this.relock(u, { ...u, owned });
+      const gave = owned.filter((k) => !u.owned?.includes(k)), took = (u.owned ?? []).filter((k) => !owned.includes(k));
+      console.log(`Admin @${me.username} set Shop items for @${u.username}: +[${gave.join(', ')}] −[${took.join(', ')}]`);
+      res.json({ ok: true, items: owned });
     }));
 
     /** Give or take back titles (special ones like Developer or VIP, or custom text). Admins included, yourself too: titles are cosmetic. */

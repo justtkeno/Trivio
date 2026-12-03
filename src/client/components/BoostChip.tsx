@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { fmtMultiplier } from '../../shared/levels';
-import { useXpBoost } from '../account';
+import { useStarBoost, useXpBoost } from '../account';
+import { STAR } from '../../shared/stars';
+import type { BoostView } from '../../shared/levels';
 
 const left = (ms: number) => {
   const m = Math.max(1, Math.ceil(ms / 60_000));
@@ -9,20 +11,21 @@ const left = (ms: number) => {
   return h < 24 ? `${h} h${m % 60 ? ` ${m % 60} min` : ''}` : `${Math.floor(h / 24)} d${h % 24 ? ` ${h % 24} h` : ''}`;
 };
 
-/** A small "2× XP · 41 min left" chip while an XP boost is on this player. Nothing otherwise. */
+/** Small "2× XP · 41 min left" and "3× ★" chips while an XP or star boost is on this player. Nothing otherwise. */
 export function BoostChip({ className = '' }: { className?: string }) {
-  const b = useXpBoost();
+  const xp = useXpBoost();
+  const stars = useStarBoost();
   const [, tick] = useState(0);
   useEffect(() => {
-    if (!b) return;
+    if (!xp && !stars) return;
     const t = setInterval(() => tick((n) => n + 1), 20_000);
     return () => clearInterval(t);
-  }, [b]);
+  }, [xp, stars]);
   const now = Date.now();
-  if (!b || b.endsAt <= now) return null;
-  return (
-    <span className={`boost-chip ${className}`} title={b.personal ? 'An XP boost just for you' : 'An XP boost for everyone'}>
-      <b>{fmtMultiplier(b.multiplier)} XP</b>{b.personal ? ' for you' : ''} · {left(b.endsAt - now)} left
+  const chip = (b: BoostView | null, what: string, unit: string) => (b && b.endsAt > now ? (
+    <span className={`boost-chip ${className}`} title={b.personal ? `A ${what} boost just for you` : `A ${what} boost for everyone`}>
+      <b>{fmtMultiplier(b.multiplier)} {unit}</b>{b.personal ? ' for you' : ''} · {left(b.endsAt - now)} left
     </span>
-  );
+  ) : null);
+  return <>{chip(xp, 'XP', 'XP')}{chip(stars, 'star', STAR)}</>;
 }

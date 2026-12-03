@@ -108,9 +108,16 @@ export const BOOST_MINUTES = [15, 30, 60, 180, 720, 1440];
 export const BOOST_MAX_MULTIPLIER = 10;
 export const BOOST_MAX_MINUTES = 7 * 1440;
 
-/** An XP boost: for everyone (accountId null) or one account, until `endsAt`. */
+/** What a boost multiplies: XP, or stars (shared/stars.ts). */
+export type BoostKind = 'xp' | 'stars';
+export const BOOST_KINDS: BoostKind[] = ['xp', 'stars'];
+export const BOOST_KIND_LABEL: Record<BoostKind, string> = { xp: 'XP', stars: 'stars' };
+
+/** A boost: for everyone (accountId null) or one account, until `endsAt`. */
 export interface XpBoost {
   id: string;
+  /** Missing on boosts from before star boosts: XP. */
+  kind?: BoostKind;
   multiplier: number;
   startedAt: number;
   endsAt: number;

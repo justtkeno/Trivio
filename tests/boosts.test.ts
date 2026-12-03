@@ -35,13 +35,25 @@ describe('XP boosts', () => {
     expect(b.viewFor('a1')).toMatchObject({ multiplier: 5, personal: true });
     expect(b.viewFor('b2')).toMatchObject({ multiplier: 2, personal: false });
     // Personal boosts end on their own.
-    expect(b.multiplierFor('a1', Date.now() + 11 * 60_000)).toBe(2);
+    expect(b.multiplierFor('a1', 'xp', Date.now() + 11 * 60_000)).toBe(2);
     await b.end(all.id);
     expect(b.multiplierFor('b2')).toBe(1);
     expect(b.active()).toHaveLength(1);
     for (const bad of [{ multiplier: 1, minutes: 10 }, { multiplier: 11, minutes: 10 }, { multiplier: 2, minutes: 0 }, { multiplier: 2, minutes: 99_999 }, { multiplier: 'x', minutes: 10 }]) {
       await expect(b.start(bad, null)).rejects.toBeInstanceOf(BoostError);
     }
+  });
+
+  it('keeps star boosts apart from XP boosts', async () => {
+    const b = new Boosts(new FileBoostStore(null));
+    await b.ready;
+    await b.start({ multiplier: 3, minutes: 60, kind: 'stars' }, null);
+    expect(b.multiplierFor('a1', 'stars')).toBe(3);
+    expect(b.multiplierFor('a1', 'xp')).toBe(1);
+    expect(b.viewFor('a1', 'xp')).toBeNull();
+    expect(b.viewFor('a1', 'stars')).toMatchObject({ multiplier: 3 });
+    expect(b.active()[0].kind).toBe('stars');
+    await expect(b.start({ multiplier: 2, minutes: 10, kind: 'gold' }, null)).rejects.toBeInstanceOf(BoostError);
   });
 
   it('keeps boosts across a restart', async () => {

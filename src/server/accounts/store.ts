@@ -65,7 +65,7 @@ export interface GameTotal {
   powers: number;
 }
 
-export type UserPatch = Partial<Pick<User, 'displayName' | 'bio' | 'settings' | 'visibility' | 'pinned' | 'grantedBadges' | 'color' | 'frame' | 'titles' | 'title' | 'email' | 'emailVerified' | 'passwordHash' | 'presets' | 'jingle'>>;
+export type UserPatch = Partial<Pick<User, 'displayName' | 'bio' | 'settings' | 'visibility' | 'pinned' | 'grantedBadges' | 'color' | 'frame' | 'titles' | 'title' | 'email' | 'emailVerified' | 'passwordHash' | 'presets' | 'jingle' | 'owned'>>;
 
 /** Where accounts live. Postgres in production, a JSON file for local development and tests. */
 export interface AccountStore {
@@ -508,7 +508,7 @@ export class PgAccountStore implements AccountStore {
   async updateUser(id: string, patch: UserPatch) {
     const cols: Record<keyof UserPatch, string> = {
       displayName: 'display_name', bio: 'bio', settings: 'settings', visibility: 'visibility', pinned: 'pinned', grantedBadges: 'granted_badges',
-      color: 'color', frame: 'frame', titles: 'titles', title: 'title', email: 'email', emailVerified: 'email_verified', passwordHash: 'password_hash', presets: 'presets', jingle: 'jingle',
+      color: 'color', frame: 'frame', titles: 'titles', title: 'title', email: 'email', emailVerified: 'email_verified', passwordHash: 'password_hash', presets: 'presets', jingle: 'jingle', owned: 'owned',
     };
     const keys = (Object.keys(patch) as (keyof UserPatch)[]).filter((k) => k in cols);
     if (!keys.length) return;

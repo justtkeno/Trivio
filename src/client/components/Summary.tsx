@@ -24,7 +24,7 @@ function XpNews() {
       {x.after.need > 0 && <span className="muted small">{x.after.need - x.after.into} XP to level {x.after.level + 1}</span>}
       {x.stars && (
         <span className="star-gain small">
-          <b>+{x.stars.gained} {STAR}</b> <span className="muted">· {x.stars.total.toLocaleString()} {STAR} to spend in the <a href={`/u/${me.username}#shop`}>Shop</a></span>
+          <b>+{x.stars.gained} {STAR}</b>{x.stars.boost ? <span className="boost-chip">{fmtMultiplier(x.stars.boost)} boost</span> : null} <span className="muted">· {x.stars.total.toLocaleString()} {STAR} to spend in the <a href={`/u/${me.username}#shop`}>Shop</a></span>
           {x.stars.capped && <span className="muted"> · Solo games pay up to {SOLO_STARS_PER_DAY} {STAR} a day</span>}
         </span>
       )}

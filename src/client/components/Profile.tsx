@@ -21,6 +21,7 @@ import { FriendButton, FriendsTab, InviteBanner } from './Friends';
 import { Marks } from './Daily';
 import { Icon } from './Icon';
 import { Shop } from './Shop';
+import { AdminItems, AdminStars } from './AdminStars';
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const pct = (x: number) => `${Math.round(x * 100)}%`;
@@ -386,7 +387,7 @@ function AdminTitles({ p, onChange }: { p: ProfileView; onChange: (p: ProfileVie
   const customs = titles.filter((t) => t.startsWith('custom:'));
   return (
     <section className="card admin-card admin-titles">
-      <h2><Icon name="crown" /> Titles and badges</h2>
+      <h2><Icon name="crown" /> Titles, badges and Shop</h2>
       <p className="muted small">Only admins see this. Titles you give show up in their title list; they pick one to wear.</p>
       <h4>Titles</h4>
       <div className="chips">
@@ -420,8 +421,31 @@ function AdminTitles({ p, onChange }: { p: ProfileView; onChange: (p: ProfileVie
           </div>
         </>
       )}
+      {!isLocked(p) && p.ownedItems && <AdminShop p={p} onChange={onChange} />}
       {err && <p className="error small">{err}</p>}
     </section>
+  );
+}
+
+/** Site admins, on any profile (yours too): their stars, and Shop items to give or take for free. */
+function AdminShop({ p, onChange }: { p: PublicProfile; onChange: (p: ProfileView) => void }) {
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null);
+  const { me } = useAccount();
+  const run = async (fn: () => Promise<string | void>) => {
+    setBusy(true); setNote(null);
+    try { const t = await fn(); if (t) setNote({ text: t }); } catch (e: any) { setNote({ text: e.message, error: true }); } finally { setBusy(false); }
+  };
+  return (
+    <>
+      <h4>Stars <small className="muted">· {(p.stars ?? 0).toLocaleString()} {STAR}</small></h4>
+      <div className="row gap">
+        <AdminStars username={p.username} mine={me?.username === p.username} run={run} busy={busy} onChange={(stars) => onChange({ ...p, stars })} />
+      </div>
+      {note && <p className={`small ${note.error ? 'error' : 'muted'}`} role="status">{note.text}</p>}
+      <h4>Shop items <small className="muted">(free, on top of what they bought)</small></h4>
+      <AdminItems username={p.username} items={p.ownedItems ?? []} onChange={async (items) => onChange({ ...(await fetchProfile(p.username)), ownedItems: items } as ProfileView)} />
+    </>
   );
 }
 

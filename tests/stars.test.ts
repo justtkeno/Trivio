@@ -35,8 +35,9 @@ describe('stars per game', () => {
     expect(starsForGame(game({ heard: 200 }))).toMatchObject({ stars: 15 }); // tossups cap at 60
   });
 
-  it('boosts stars with a running XP boost', () => {
-    expect(starsForGame(versus({ xpBoost: 2 })).stars).toBe(28);
+  it('boosts stars with a star boost, not an XP boost', () => {
+    expect(starsForGame(versus({ starBoost: 2 })).stars).toBe(28);
+    expect(starsForGame(versus({ xpBoost: 2 })).stars).toBe(14);
   });
 
   it('limits solo and bots-only games to a few stars a day', () => {
@@ -119,6 +120,11 @@ describe('stars and the Shop over HTTP', () => {
   const send = (method: string, path: string, cookie: string | null, body?: unknown) =>
     fetch(base + path, { method, headers: { 'Content-Type': 'application/json', ...(cookie ? { cookie } : {}) }, body: body === undefined ? undefined : JSON.stringify(body) });
   const me = async (cookie: string) => (await (await send('GET', '/me', cookie)).json()).user;
+  /** "Hao" is the local default admin when ADMIN_ACCOUNT_IDS isn't set: signed up the first time, logged in after. */
+  const adminCookie = async () => {
+    const res = await send('POST', '/login', null, { username: 'Hao', password: 'longenough1' });
+    return res.status === 200 ? res.headers.get('set-cookie')!.split(';')[0] : (await signup('Hao')).cookie;
+  };
 
   it('starts new accounts at 0 and adds stars for saved games', async () => {
     const { cookie, user } = await signup('star_user');
@@ -184,6 +190,25 @@ describe('stars and the Shop over HTTP', () => {
     expect(jingles.at(-1)).toEqual([user.id, null]);
   });
 
+  it('lets an admin give and take Shop items, never the owner’s own, and puts a taken one back to the default', async () => {
+    const admin = await adminCookie();
+    const { cookie, user } = await signup('lucky');
+    const items = (who: string, list: string[]) => send('POST', `/admin/users/${who}/items`, admin, { items: list });
+    expect((await send('POST', '/admin/users/lucky/items', cookie, { items: [] })).status).toBe(403);
+    const r = await (await items('lucky', ['frame:constellation', 'jingle:march', 'frame:quill', 'color:founder', 'junk'])).json();
+    expect(r.items).toEqual(['jingle:march', 'frame:constellation']);
+    expect((await me(cookie))).toMatchObject({ stars: 0, owned: ['jingle:march', 'frame:constellation'] });
+    expect((await send('PATCH', '/me', cookie, { frame: 'constellation', jingle: 'march' })).status).toBe(200);
+    // Taking them back takes them off too.
+    await items('lucky', []);
+    expect(await me(cookie)).toMatchObject({ owned: [], jingle: null, frame: 'none' });
+    expect(jingles.at(-1)).toEqual([user.id, null]);
+    // The admin's view of the profile carries their stars and items.
+    const { profile } = await (await send('GET', '/users/lucky', admin)).json();
+    expect(profile).toMatchObject({ stars: 0, ownedItems: [] });
+    expect((await (await fetch(`${base}/users/lucky`)).json()).profile.ownedItems).toBeUndefined();
+  });
+
   it('never spends the same stars twice when two buys arrive at once', async () => {
     const { cookie, user } = await signup('double_tap');
     const store = (accounts as any).store as FileAccountStore;
@@ -194,13 +219,14 @@ describe('stars and the Shop over HTTP', () => {
   });
 
   it('lets an admin give and take stars, never below 0, and only an admin', async () => {
-    // "Hao" is the local default admin when ADMIN_ACCOUNT_IDS isn't set.
-    const admin = await signup('Hao');
+    const admin = { cookie: await adminCookie() };
     const { cookie } = await signup('gifted');
     expect((await send('POST', '/admin/users/gifted/stars', cookie, { add: 50 })).status).toBe(403);
     expect((await (await send('POST', '/admin/users/gifted/stars', admin.cookie, { add: 50 })).json()).stars).toBe(50);
     expect((await (await send('POST', '/admin/users/gifted/stars', admin.cookie, { add: -500 })).json()).stars).toBe(0);
     expect((await send('POST', '/admin/users/gifted/stars', admin.cookie, { add: 0 })).status).toBe(400);
+    expect((await (await send('POST', '/admin/users/gifted/stars', admin.cookie, { set: 1234 })).json()).stars).toBe(1234);
+    expect((await send('POST', '/admin/users/gifted/stars', admin.cookie, { set: -1 })).status).toBe(400);
 
     // The owner's own color and frame: the admin can wear them, nobody else can.
     expect((await send('PATCH', '/me', cookie, { frame: 'quill' })).status).toBe(403);

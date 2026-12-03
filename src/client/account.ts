@@ -150,11 +150,18 @@ export async function buyItem(item: string) {
   return user;
 }
 
-/** Admin: give stars to an account (yours too), or take them away with a negative amount. */
-export async function adminGiveStars(username: string, add: number) {
-  const r = await api<{ ok: true; stars: number }>(`/admin/users/${encodeURIComponent(username)}/stars`, { method: 'POST', body: { add } });
+/** Admin: give stars to an account (yours too), take them away with a negative `add`, or `set` an exact balance. */
+export async function adminSetStars(username: string, change: { add: number } | { set: number }) {
+  const r = await api<{ ok: true; stars: number }>(`/admin/users/${encodeURIComponent(username)}/stars`, { method: 'POST', body: change });
   if (me && me.username.toLowerCase() === username.toLowerCase()) set({ ...me, stars: r.stars });
   return r;
+}
+
+/** Admin: set exactly which Shop items an account has (yours too). Returns the items it has now. */
+export async function adminSetItems(username: string, items: string[]) {
+  const r = await api<{ ok: true; items: string[] }>(`/admin/users/${encodeURIComponent(username)}/items`, { method: 'POST', body: { items } });
+  if (me && me.username.toLowerCase() === username.toLowerCase()) void loadAccount();
+  return r.items;
 }
 
 /** The titles this account can equip (given by an admin, or earned with badges) and the one it wears. */
@@ -243,7 +250,7 @@ window.addEventListener('qb-settings', (e) => {
 export interface XpNews {
   gained: number; before: LevelInfo; after: LevelInfo; unlocked: string[]; boost?: number; at: number;
   /** Stars from the game, the balance after, and whether the 24-hour solo limit cut them. */
-  stars?: { gained: number; total: number; capped?: boolean };
+  stars?: { gained: number; total: number; capped?: boolean; boost?: number };
 }
 let xpNews: XpNews | null = null;
 const xpListeners = new Set<() => void>();
@@ -263,6 +270,17 @@ socket.on('xp:boost', (b: BoostView | null) => { boost = b; boostListeners.forEa
 /** The XP boost on this player right now, or null. */
 export function useXpBoost() {
   return useSyncExternalStore((l) => { boostListeners.add(l); return () => boostListeners.delete(l); }, () => boost);
+}
+
+// ---------- star boost running now (an admin started it) ----------
+
+let starBoost: BoostView | null = null;
+const starBoostListeners = new Set<() => void>();
+socket.on('stars:boost', (b: BoostView | null) => { starBoost = b; starBoostListeners.forEach((l) => l()); });
+
+/** The star boost on this player right now, or null. */
+export function useStarBoost() {
+  return useSyncExternalStore((l) => { starBoostListeners.add(l); return () => starBoostListeners.delete(l); }, () => starBoost);
 }
 
 // An admin changed this account's XP.
