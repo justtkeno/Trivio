@@ -744,11 +744,11 @@ describe('badge rewards', () => {
   it('pairs every color and frame but the defaults with a real badge, a level or a Shop price, and falls back to the defaults', async () => {
     const { AVATAR_FRAMES, BADGE_BY_ID, DEFAULT_COLOR, DEFAULT_FRAME, PROFILE_COLORS, isUnlocked, lookFor } = await import('../src/shared/profile');
     for (const r of [...PROFILE_COLORS, ...AVATAR_FRAMES]) {
-      const ways = [r.badge, r.level, r.price].filter((x) => x !== undefined).length;
+      const ways = [r.badge, r.level, r.price, r.owner].filter((x) => x !== undefined).length;
       if (r.id === DEFAULT_COLOR || r.id === DEFAULT_FRAME) expect(ways).toBe(0);
       else {
         expect(ways).toBe(1);
-        expect(r.level ? r.level >= 2 : r.price ? r.price > 0 : BADGE_BY_ID.has(r.badge!)).toBe(true);
+        expect(r.level ? r.level >= 2 : r.price ? r.price > 0 : r.owner ? true : BADGE_BY_ID.has(r.badge!)).toBe(true);
       }
     }
     expect(PROFILE_COLORS.every((c) => /^#[0-9a-f]{6}$/.test(c.light) && /^#[0-9a-f]{6}$/.test(c.dark))).toBe(true);

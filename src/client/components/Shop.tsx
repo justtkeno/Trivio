@@ -48,11 +48,11 @@ export function Shop({ onLook }: { onLook: (look: Partial<Look>) => void }) {
         : <button type="button" className="btn small" disabled={!!busy} onClick={onUse}>Use</button>;
     }
     const short = price - me.stars;
-    if (short > 0) return <span className="shop-price muted small" title={`${short} more ${STAR} needed`}>{price} {STAR}</span>;
+    if (short > 0) return <span className="shop-price muted small" title={`${short.toLocaleString()} more ${STAR} needed`}>{price.toLocaleString()} {STAR}</span>;
     return (
       <button type="button" className={`btn small ${confirm === key ? 'primary' : ''}`} disabled={!!busy} onClick={() => buy(key, name)}
         aria-label={confirm === key ? `Confirm: buy ${name} for ${price} stars` : `Buy ${name} for ${price} stars`}>
-        {confirm === key ? `Confirm · ${price} ${STAR}` : `Buy · ${price} ${STAR}`}
+        {confirm === key ? `Confirm · ${price.toLocaleString()} ${STAR}` : `Buy · ${price.toLocaleString()} ${STAR}`}
       </button>
     );
   };

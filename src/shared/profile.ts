@@ -129,8 +129,10 @@ export interface Reward {
   badge?: string;
   /** The level that unlocks it. */
   level?: number;
-  /** Stars it costs in the Shop. None of the three: always available (the default). */
+  /** Stars it costs in the Shop. */
   price?: number;
+  /** Only Trivio's owner (site admin accounts) can use it. Never for sale, hidden from everyone else's pickers. None of the four: always available (the default). */
+  owner?: true;
 }
 
 /** An accent color: `light` for the light theme, `dark` for the dark theme (each reads well with that theme's accent ink). */
@@ -163,6 +165,8 @@ export const PROFILE_COLORS: ProfileColor[] = [
   { id: 'navy', name: 'Navy ink', light: '#1b3a6b', dark: '#8fb3ef', price: 200 },
   { id: 'sepia', name: 'Sepia', light: '#7a5230', dark: '#d9b38c', price: 250 },
   { id: 'magenta', name: 'Magenta', light: '#a61e4d', dark: '#faa2c1', price: 250 },
+  // The owner's own: ink on paper, like the packet itself
+  { id: 'founder', name: 'Founder’s ink', light: '#16181d', dark: '#eef0f4', owner: true },
 ];
 
 /** Rings and marks around the avatar, drawn in the player's color (`.frame-*` in accounts.css). */
@@ -188,6 +192,9 @@ export const AVATAR_FRAMES: Reward[] = [
   { id: 'sunburst', name: 'Sunburst', price: 500 },
   { id: 'orbit', name: 'Orbit', price: 650 },
   { id: 'rosette', name: 'Rosette', price: 800 },
+  { id: 'constellation', name: 'Constellation', price: 10_000 },
+  // The owner's own
+  { id: 'quill', name: 'Founder’s quill', owner: true },
 ];
 
 const COLOR_BY_ID = new Map(PROFILE_COLORS.map((c) => [c.id, c]));
@@ -203,13 +210,17 @@ export const earnedIds = (badges: BadgeState[]) => new Set(badges.filter((b) => 
 /** The Shop key of a color or frame ('color:<id>' / 'frame:<id>'). */
 export const rewardKey = (r: Reward) => shopKey('light' in r ? 'color' : 'frame', r.id);
 
-/** True when the reward is free, its badge is among `earned`, its level is reached, or it was bought (`owned` keys). */
-export const isUnlocked = (r: Reward, earned: Set<string>, level = 1, owned?: readonly string[] | null) =>
-  (!r.badge && !r.level && !r.price) || (!!r.badge && earned.has(r.badge)) || (!!r.level && level >= r.level)
-  || (!!r.price && !!owned && owned.includes(rewardKey(r)));
+/**
+ * True when the reward is free, its badge is among `earned`, its level is reached, it was bought (`owned` keys),
+ * or it's the owner's own and `owner` (a site admin) is wearing it.
+ */
+export const isUnlocked = (r: Reward, earned: Set<string>, level = 1, owned?: readonly string[] | null, owner = false) =>
+  r.owner ? owner
+    : (!r.badge && !r.level && !r.price) || (!!r.badge && earned.has(r.badge)) || (!!r.level && level >= r.level)
+      || (!!r.price && !!owned && owned.includes(rewardKey(r)));
 
 /** How the reward is unlocked, for a locked picker option. */
-export const unlockHint = (r: Reward) => (r.level ? `Reach level ${r.level}` : r.badge ? `Earn the ${BADGE_BY_ID.get(r.badge)?.name ?? r.badge} badge` : r.price ? `Buy it in the Shop for ${r.price} ${STAR}` : '');
+export const unlockHint = (r: Reward) => (r.level ? `Reach level ${r.level}` : r.badge ? `Earn the ${BADGE_BY_ID.get(r.badge)?.name ?? r.badge} badge` : r.price ? `Buy it in the Shop for ${r.price.toLocaleString('en-US')} ${STAR}` : r.owner ? 'Only Trivio’s creator can use this' : '');
 
 /** Something the Shop sells, by its key ('jingle:fanfare', 'frame:orbit', 'color:sky'). */
 export interface ShopItem { key: string; kind: ShopKind; id: string; name: string; price: number }
@@ -230,6 +241,8 @@ export interface StoredLook {
   username?: string; avatarAt?: number | null; xp?: number | null; grantedBadges?: string[] | null;
   /** Shop items bought ('color:<id>', 'frame:<id>', 'jingle:<id>'). */
   owned?: string[] | null;
+  /** A site admin (Trivio's owner): may wear the owner's own color and frame. */
+  admin?: boolean;
 }
 
 /** The level rewards are judged by: an admin who unlocked every badge for someone unlocks every level reward too. */
@@ -244,8 +257,8 @@ export function lookFor(stored: StoredLook, earned?: Set<string>): { color: stri
   const f = frameById(stored.frame);
   const lv = rewardLevel(stored);
   return {
-    color: !earned || isUnlocked(c, earned, lv, stored.owned) ? c.id : DEFAULT_COLOR,
-    frame: !earned || isUnlocked(f, earned, lv, stored.owned) ? f.id : DEFAULT_FRAME,
+    color: !earned || isUnlocked(c, earned, lv, stored.owned, stored.admin) ? c.id : DEFAULT_COLOR,
+    frame: !earned || isUnlocked(f, earned, lv, stored.owned, stored.admin) ? f.id : DEFAULT_FRAME,
     ...(stored.avatarAt && stored.username ? { pic: picUrl(stored.username, stored.avatarAt) } : {}),
     ...(stored.xp != null ? { level: levelFor(stored.xp).level } : {}),
   };

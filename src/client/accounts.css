@@ -134,6 +134,25 @@ a.btn.primary { color: var(--accent-ink); }
 .avatar.frame-rosette::before { border-radius: 50%; background: var(--surface); }
 .avatar.frame-rosette::after { background: var(--accent); -webkit-mask: var(--glyph) center / 82% no-repeat; mask: var(--glyph) center / 82% no-repeat; }
 
+/* Constellation (10,000 stars): gold stars on a fine ring, turning very slowly. */
+.avatar.frame-constellation::before {
+  content: ''; position: absolute; inset: calc(-1 * (var(--gap) + var(--ring) * 4.2)); pointer-events: none;
+  background: conic-gradient(#c99a2e, #fbe39a 25%, #a6781a 50%, #fbe39a 75%, #c99a2e);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='41' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3Cpath d='M50.00 -1.00L52.70 5.28L59.51 5.91L54.37 10.42L55.88 17.09L50.00 13.60L44.12 17.09L45.63 10.42L40.49 5.91L47.30 5.28zM82.06 17.94L83.81 22.02L88.24 22.43L84.90 25.36L85.88 29.70L82.06 27.43L78.23 29.70L79.21 25.36L75.87 22.43L80.30 22.02zM89.97 50.62L92.27 55.96L98.06 56.50L93.69 60.33L94.97 66.00L89.97 63.03L84.98 66.00L86.25 60.33L81.89 56.50L87.67 55.96zM67.79 80.94L69.41 84.71L73.50 85.09L70.41 87.79L71.32 91.79L67.79 89.70L64.26 91.79L65.16 87.79L62.08 85.09L66.17 84.71zM32.21 77.94L34.64 83.59L40.77 84.16L36.15 88.22L37.50 94.22L32.21 91.08L26.92 94.22L28.27 88.22L23.65 84.16L29.78 83.59zM10.03 52.62L11.79 56.70L16.21 57.11L12.87 60.05L13.85 64.38L10.03 62.11L6.21 64.38L7.18 60.05L3.85 57.11L8.27 56.70zM17.94 16.44L20.11 21.46L25.55 21.96L21.44 25.57L22.65 30.91L17.94 28.12L13.24 30.91L14.45 25.57L10.34 21.96L15.78 21.46z'/%3E%3C/svg%3E") center / 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='41' fill='none' stroke='%23000' stroke-width='2.4'/%3E%3Cpath d='M50.00 -1.00L52.70 5.28L59.51 5.91L54.37 10.42L55.88 17.09L50.00 13.60L44.12 17.09L45.63 10.42L40.49 5.91L47.30 5.28zM82.06 17.94L83.81 22.02L88.24 22.43L84.90 25.36L85.88 29.70L82.06 27.43L78.23 29.70L79.21 25.36L75.87 22.43L80.30 22.02zM89.97 50.62L92.27 55.96L98.06 56.50L93.69 60.33L94.97 66.00L89.97 63.03L84.98 66.00L86.25 60.33L81.89 56.50L87.67 55.96zM67.79 80.94L69.41 84.71L73.50 85.09L70.41 87.79L71.32 91.79L67.79 89.70L64.26 91.79L65.16 87.79L62.08 85.09L66.17 84.71zM32.21 77.94L34.64 83.59L40.77 84.16L36.15 88.22L37.50 94.22L32.21 91.08L26.92 94.22L28.27 88.22L23.65 84.16L29.78 83.59zM10.03 52.62L11.79 56.70L16.21 57.11L12.87 60.05L13.85 64.38L10.03 62.11L6.21 64.38L7.18 60.05L3.85 57.11L8.27 56.70zM17.94 16.44L20.11 21.46L25.55 21.96L21.44 25.57L22.65 30.91L17.94 28.12L13.24 30.91L14.45 25.57L10.34 21.96L15.78 21.46z'/%3E%3C/svg%3E") center / 100% no-repeat;
+  animation: halo-turn 40s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) { .avatar.frame-constellation::before { animation: none; } }
+/* Founder's quill (the owner's own): two fine ink rings and a red-pencil quill on top right. */
+.avatar.frame-quill {
+  box-shadow: 0 0 0 var(--gap) var(--surface), 0 0 0 calc(var(--gap) + 1px) var(--text),
+    0 0 0 calc(var(--gap) * 2 + 1px) var(--surface), 0 0 0 calc(var(--gap) * 2 + 2px) var(--pencil);
+}
+.avatar.frame-quill::before, .avatar.frame-quill::after {
+  content: ''; position: absolute; top: calc(var(--mark) * -.45); right: calc(var(--mark) * -.45); width: var(--mark); height: var(--mark); pointer-events: none;
+}
+.avatar.frame-quill::before { border-radius: 50%; background: var(--surface); }
+.avatar.frame-quill::after { background: var(--pencil); -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M14.8 1.2C10.6 1.4 6.9 3.9 5.2 7.9l-.9 2.3 1.3.3-1.9 2.6L2 15.3l.7.5 1.7-1.9 2.9-1.5.1 1.2 2-1c3.5-2 5.4-6.1 5.4-11.4z'/%3E%3C/svg%3E") center / 80% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M14.8 1.2C10.6 1.4 6.9 3.9 5.2 7.9l-.9 2.3 1.3.3-1.9 2.6L2 15.3l.7.5 1.7-1.9 2.9-1.5.1 1.2 2-1c3.5-2 5.4-6.1 5.4-11.4z'/%3E%3C/svg%3E") center / 80% no-repeat; }
+
 /* Pickers in the Edit form */
 .reward-picker { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 2px; }
 .reward-picker button { position: relative; display: grid; place-items: center; cursor: pointer; font: inherit; padding: 0; }

@@ -30,6 +30,8 @@ const CONFIRM_MINUTES = 7 * 24 * 60;
 /** At most this many emails of each kind (reset, confirm) per account per hour. */
 const LINKS_PER_HOUR = 3;
 
+/** How an account looks, checking (given `earned`) that its color and frame are still unlocked. Admins may wear the owner's own. */
+const lookOf = (u: User, earned?: Set<string>) => lookFor({ ...u, admin: isAdmin(u) }, earned);
 /** The level an account's titles and rewards go by (an admin who unlocked every badge unlocks every level reward). */
 const levelOf = (u: User) => rewardLevel(u);
 /** The most XP an admin can give at once, or set as a total. */
@@ -256,7 +258,7 @@ export class Accounts {
   private async relock(u: User, after: User) {
     if (!u.color && !u.frame && !u.title) return;
     const earned = await this.earnedBadges(after);
-    const { color, frame } = lookFor(after, earned);
+    const { color, frame } = lookOf(after, earned);
     const patch: Partial<User> = {};
     if (color !== (u.color ?? color) || frame !== (u.frame ?? frame)) Object.assign(patch, { color, frame });
     if (u.title && !titleName(u.title, u.titles, earned, levelOf(after))) patch.title = null;
@@ -502,7 +504,7 @@ export class Accounts {
       if (!friend) {
         const earned = await this.earnedBadges(u);
         return {
-          username: u.username, displayName: u.displayName, createdAt: u.createdAt, admin: isAdmin(u), locked: visibility, ...lookFor(u, earned),
+          username: u.username, displayName: u.displayName, createdAt: u.createdAt, admin: isAdmin(u), locked: visibility, ...lookOf(u, earned),
           ...((t) => (t ? { title: t } : {}))(titleName(u.title, u.titles, earned, levelOf(u))),
           ...(viewer && isAdmin(viewer) ? { grantedTitles: u.titles ?? [] } : {}),
         };
@@ -531,7 +533,7 @@ export class Accounts {
     };
     p.badges = badgesFor({ games, p, granted: u.grantedBadges });
     const earned = earnedIds(p.badges);
-    Object.assign(p, lookFor(u, earned), { title: titleName(u.title, u.titles, earned, levelOf(u)) });
+    Object.assign(p, lookOf(u, earned), { title: titleName(u.title, u.titles, earned, levelOf(u)) });
     return p;
   }
 
@@ -564,7 +566,7 @@ export class Accounts {
     await Promise.all(users.map(async (u) => {
       const earned = await this.earnedBadges(u).catch(() => new Set<string>());
       const title = titleName(u.title, u.titles, earned, levelOf(u));
-      const { color, frame, pic } = lookFor(u, earned);
+      const { color, frame, pic } = lookOf(u, earned);
       out.set(u.id, { color, frame, ...(pic ? { pic } : {}), ...(title ? { title } : {}) });
     }));
     return out;
@@ -758,10 +760,10 @@ export class Accounts {
       const wanted: Reward[] = [];
       if ('color' in b) { patch.color = b.color; wanted.push(colorById(b.color)); }
       if ('frame' in b) { patch.frame = b.frame; wanted.push(frameById(b.frame)); }
-      if (wanted.some((r) => r.badge || r.level || r.price)) {
+      if (wanted.some((r) => r.badge || r.level || r.price || r.owner)) {
         await this.xpOf(u);
         const earned = await this.earnedBadges(u);
-        const locked = wanted.find((r) => !isUnlocked(r, earned, rewardLevel(u), u.owned));
+        const locked = wanted.find((r) => !isUnlocked(r, earned, rewardLevel(u), u.owned, isAdmin(u)));
         if (locked) return res.status(403).json({ error: `${unlockHint(locked)} to unlock ${locked.name}.` });
       }
       if ('title' in b) {
@@ -794,7 +796,7 @@ export class Accounts {
       const have = await this.starsOf(u);
       const left = await this.store.buy(u.id, item.key, item.price);
       if (left == null) {
-        return res.status(have < item.price ? 402 : 409).json({ error: have < item.price ? `${item.name} costs ${item.price} stars. You have ${have}.` : `You already have ${item.name}.` });
+        return res.status(have < item.price ? 402 : 409).json({ error: have < item.price ? `${item.name} costs ${item.price.toLocaleString('en-US')} stars. You have ${have.toLocaleString('en-US')}.` : `You already have ${item.name}.` });
       }
       console.log(`@${u.username} bought ${item.key} for ${item.price} stars`);
       res.json({ user: toMe({ ...u, stars: left, owned: [...(u.owned ?? []), item.key] }) });

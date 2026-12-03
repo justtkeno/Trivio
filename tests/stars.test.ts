@@ -73,6 +73,18 @@ describe('shop items', () => {
     expect(lookFor({ frame: 'orbit', color: 'sky', owned: ['frame:orbit', 'color:sky'] }, new Set())).toMatchObject({ frame: 'orbit', color: 'sky' });
   });
 
+  it('keeps the owner’s own color and frame for site admins, out of the Shop', () => {
+    const quill = AVATAR_FRAMES.find((f) => f.id === 'quill')!;
+    const ink = PROFILE_COLORS.find((c) => c.id === 'founder')!;
+    expect(isUnlocked(quill, new Set(), 100, ['frame:quill'])).toBe(false);
+    expect(isUnlocked(quill, new Set(), 1, [], true)).toBe(true);
+    expect(isUnlocked(ink, new Set(), 1, [], true)).toBe(true);
+    expect(shopItem('frame:quill')).toBeNull();
+    expect(shopItem('frame:constellation')?.price).toBe(10_000);
+    expect(lookFor({ frame: 'quill', color: 'founder' }, new Set())).toMatchObject({ frame: 'none', color: 'orange' });
+    expect(lookFor({ frame: 'quill', color: 'founder', admin: true }, new Set())).toMatchObject({ frame: 'quill', color: 'founder' });
+  });
+
   it('only plays a jingle the account owns', () => {
     expect(ownedJingle('fanfare', ['jingle:fanfare'])).toBe('fanfare');
     expect(ownedJingle('fanfare', [])).toBeNull();
@@ -189,6 +201,12 @@ describe('stars and the Shop over HTTP', () => {
     expect((await (await send('POST', '/admin/users/gifted/stars', admin.cookie, { add: 50 })).json()).stars).toBe(50);
     expect((await (await send('POST', '/admin/users/gifted/stars', admin.cookie, { add: -500 })).json()).stars).toBe(0);
     expect((await send('POST', '/admin/users/gifted/stars', admin.cookie, { add: 0 })).status).toBe(400);
+
+    // The owner's own color and frame: the admin can wear them, nobody else can.
+    expect((await send('PATCH', '/me', cookie, { frame: 'quill' })).status).toBe(403);
+    expect((await send('PATCH', '/me', cookie, { color: 'founder' })).status).toBe(403);
+    expect((await send('PATCH', '/me', admin.cookie, { frame: 'quill', color: 'founder' })).status).toBe(200);
+    expect((await (await fetch(`${base}/users/Hao`)).json()).profile).toMatchObject({ frame: 'quill', color: 'founder' });
   });
 });
 

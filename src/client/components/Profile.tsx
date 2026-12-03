@@ -176,7 +176,7 @@ function LockIcon() {
 /** What unlocks a reward (a badge, a level or the Shop), for locked options. */
 function unlockText(r: Reward) {
   if (r.level) return `${r.name} unlocks at level ${r.level}.`;
-  if (r.price) return `${r.name} is in the Shop (your profile → Shop) for ${r.price} ${STAR}.`;
+  if (r.price) return `${r.name} is in the Shop (your profile → Shop) for ${r.price.toLocaleString()} ${STAR}.`;
   const b = BADGE_BY_ID.get(r.badge ?? '');
   return b ? `${r.name} unlocks with the ${b.icon} ${b.name} badge (${b.desc.charAt(0).toLowerCase()}${b.desc.slice(1)}).` : r.name;
 }
@@ -245,6 +245,10 @@ function EditProfile({ p, onDone, onPreview, onPic }: { p: PublicProfile; onDone
   const [picBusy, setPicBusy] = useState(false);
   const { me } = useAccount();
   const owned = me?.owned ?? [];
+  const owner = !!me?.admin;
+  // The owner's own color and frame only show in the owner's pickers.
+  const colors = PROFILE_COLORS.filter((c) => !c.owner || owner);
+  const frames = AVATAR_FRAMES.filter((f) => !f.owner || owner);
   // A new picture shows at once (the account store has its address).
   useEffect(() => { if (me && me.username === p.username && me.pic !== p.pic) onPic(me.pic); }, [me?.pic]);
   const [bio, setBio] = useState(p.bio);
@@ -307,8 +311,8 @@ function EditProfile({ p, onDone, onPreview, onPic }: { p: PublicProfile; onDone
       <div className="field">
         <span>Profile color <span className="muted">· {colorById(color).name}</span></span>
         <div className="reward-picker" role="radiogroup" aria-label="Profile color">
-          {PROFILE_COLORS.map((c) => {
-            const open = isUnlocked(c, earned, level, owned);
+          {colors.map((c) => {
+            const open = isUnlocked(c, earned, level, owned, owner);
             const t = tint(c.id, true);
             return (
               <button key={c.id} type="button" role="radio" aria-checked={color === c.id} aria-disabled={!open}
@@ -325,8 +329,8 @@ function EditProfile({ p, onDone, onPreview, onPic }: { p: PublicProfile; onDone
       <div className="field">
         <span>Avatar frame <span className="muted">· {frameById(frame).name}</span></span>
         <div className="reward-picker" role="radiogroup" aria-label="Avatar frame">
-          {AVATAR_FRAMES.map((f) => {
-            const open = isUnlocked(f, earned, level, owned);
+          {frames.map((f) => {
+            const open = isUnlocked(f, earned, level, owned, owner);
             return (
               <button key={f.id} type="button" role="radio" aria-checked={frame === f.id} aria-disabled={!open}
                 className={`frame-opt ${frame === f.id ? 'on' : ''} ${open ? '' : 'locked'}`}
