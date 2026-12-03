@@ -73,6 +73,13 @@ export function RoomView({ state: s, chat, connected, fresh, onRename, onLeave, 
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [midGame]);
+  // A game starting: back to the top. The lobby is long (a reader sets things up at the bottom of it), and the
+  // reader's page stays long during the game (Up next), so the first words would otherwise sit off screen.
+  const wasMidGame = useRef(midGame);
+  useEffect(() => {
+    if (midGame && !wasMidGame.current) window.scrollTo(0, 0);
+    wasMidGame.current = midGame;
+  }, [midGame]);
   // Site admins can take the host seat in any room.
   const isAdmin = !!s.players.find((p) => p.id === s.you)?.admin;
   const canModerate = (r.isController || isAdmin) && !r.fixed;
