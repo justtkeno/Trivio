@@ -218,6 +218,8 @@ if (existsSync(CLIENT_DIR)) {
       // The service worker and page must always be re-checked; hashed assets never change.
       if (path.endsWith('sw.js') || path.endsWith('.html') || path.endsWith('.webmanifest')) res.setHeader('Cache-Control', 'no-cache');
       else if (path.includes('/assets/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      // Avatar frame pictures (not hashed, so not forever): a day, then re-checked.
+      else if (path.includes('/frames/')) res.setHeader('Cache-Control', 'public, max-age=86400');
     },
   }));
   // A build file that isn't here (one from before the last deploy) is a 404, not the app page: the page's lazy

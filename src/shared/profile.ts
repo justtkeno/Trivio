@@ -170,6 +170,17 @@ export const AVATAR_FRAMES: Reward[] = [
   { id: 'laurel', name: 'Laurel', level: 30 },
   { id: 'prism', name: 'Prism', level: 40 },
   { id: 'crown', name: 'Crown', level: 50 },
+  // Art frames (pictures from scripts/make-frames.mjs, animated in accounts.css): the hardest badges and the top levels
+  { id: 'ink', name: 'Ink blot', badge: 'clean' },
+  { id: 'glitch', name: 'Glitch', badge: 'earlyBuzzer' },
+  { id: 'holo', name: 'Holo foil', badge: 'century' },
+  { id: 'frost', name: 'Frostbite', badge: 'dailyMonth' },
+  { id: 'storm', name: 'Thunderhead', badge: 'dailyDynasty' },
+  { id: 'plasma', name: 'Plasma', badge: 'powerPlant' },
+  { id: 'inferno', name: 'Inferno', level: 60 },
+  { id: 'nebula', name: 'Nebula', level: 70 },
+  { id: 'molten', name: 'Molten core', level: 85 },
+  { id: 'nova', name: 'Supernova', level: 100 },
 ];
 
 const COLOR_BY_ID = new Map(PROFILE_COLORS.map((c) => [c.id, c]));

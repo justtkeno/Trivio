@@ -90,7 +90,7 @@ export function titleFor(level: number) {
 }
 
 /** Levels where something new opens up: a title, a profile color or an avatar frame (see PROFILE_COLORS / AVATAR_FRAMES). */
-export const MILESTONES = [3, 5, 8, 10, 12, 15, 18, 20, 25, 30, 35, 40, 50, 75];
+export const MILESTONES = [3, 5, 8, 10, 12, 15, 18, 20, 25, 30, 35, 40, 50, 60, 70, 75, 85, 100];
 
 /** What reaching a level after `from` up to `to` unlocked, as short names ("Scholar title", "Mint color"). */
 export function unlockedBetween(from: number, to: number, rewards: { name: string; level?: number; kind: string }[]): string[] {

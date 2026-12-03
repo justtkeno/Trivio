@@ -11,7 +11,8 @@
     "serve": "NODE_ENV=production tsx src/server/index.ts",
     "serve:moved": "NODE_ENV=production tsx src/server/moved.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "frames": "node scripts/make-frames.mjs"
   },
   "engines": {
     "node": ">=20"
