@@ -379,9 +379,11 @@ export class Room {
   }
 
   private textVisibleTo(viewer: string) {
-    if (!this.readerOnline() || viewer === this.s.readerId || this.s.settings.showTextToPlayers) return true;
-    // The TV in the room: the question as it's read (never answers early), even while phones only listen.
-    return viewer === SPECTATOR && this.s.settings.bigScreenWords !== false;
+    if (!this.readerOnline() || viewer === this.s.readerId) return true;
+    // The TV in the room follows its own switch: the question as it's read (never answers early), even while phones
+    // only listen, or listen-only on the TV while phones follow along.
+    if (viewer === SPECTATOR) return this.s.settings.bigScreenWords !== false;
+    return this.s.settings.showTextToPlayers;
   }
 
   /** The first of the room's picked topics this question belongs to, for the chip on the card. */

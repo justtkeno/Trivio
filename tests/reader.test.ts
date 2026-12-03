@@ -157,6 +157,11 @@ describe('the big screen with a reader', () => {
     expect(() => room.updateSettings(host, { bigScreenWords: false })).toThrow('Only the reader');
     room.updateSettings(reader, { bigScreenWords: false });
     expect(room.snapshot(SPECTATOR).tossup?.textVisible).toBe(false);
+    // Each screen follows its own switch: phones following along don't put the words back on the TV.
+    room.updateSettings(reader, { showTextToPlayers: true });
+    expect(room.snapshot(player).tossup?.textVisible).toBe(true);
+    expect(room.snapshot(SPECTATOR).tossup?.textVisible).toBe(false);
+    room.updateSettings(reader, { showTextToPlayers: false });
     // A room saved before the setting existed shows the words.
     delete room.s.settings.bigScreenWords;
     expect(room.snapshot(SPECTATOR).tossup?.textVisible).toBe(true);
