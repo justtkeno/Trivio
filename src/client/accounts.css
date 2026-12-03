@@ -87,20 +87,134 @@ a.btn.primary { color: var(--accent-ink); }
 .avatar.frame-laurel { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='%23c99a2e'%3E%3Cpath d='M8 14.5c-3.6-.6-5.8-3.4-5.6-7.3.4.1.8.3 1.1.5-.1 3 1.6 5.2 4.5 5.8zM8 14.5c3.6-.6 5.8-3.4 5.6-7.3-.4.1-.8.3-1.1.5.1 3-1.6 5.2-4.5 5.8z'/%3E%3Cellipse cx='3.2' cy='4.6' rx='1' ry='1.9' transform='rotate(-20 3.2 4.6)'/%3E%3Cellipse cx='12.8' cy='4.6' rx='1' ry='1.9' transform='rotate(20 12.8 4.6)'/%3E%3Cellipse cx='4.6' cy='8.9' rx='.9' ry='1.7' transform='rotate(-50 4.6 8.9)'/%3E%3Cellipse cx='11.4' cy='8.9' rx='.9' ry='1.7' transform='rotate(50 11.4 8.9)'/%3E%3C/g%3E%3C/svg%3E"); }
 .avatar.frame-crown { --glyph: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23d4a017' d='M1.5 4.5l3.4 3L8 2.5l3.1 5 3.4-3-1.4 8H2.9zM2.9 13.5h10.2V15H2.9z'/%3E%3C/svg%3E"); }
 
+/* ---------- Art frames: the showy rewards for hard badges and high levels ----------
+   The pictures come from scripts/make-frames.mjs (public/frames). Each covers the avatar plus a quarter of its size
+   all round (inset: -25%), so one image fits every avatar size. ::before and ::after are the two layers: colour art
+   as a background, or a white mask filled with the player's colour. Only transform and opacity animate, plus
+   steps() through sprite sheets. Small avatars move slower (--calm). --seed (0..1, set per name by Avatar) starts
+   each avatar at its own point in the loop, so a list full of one frame doesn't pulse in sync. */
+.avatar { --calm: 1.7; }
+.avatar.big { --calm: 1; }
+.friend-dot { z-index: 1; }
+.avatar:is(.frame-inferno, .frame-frost, .frame-nebula, .frame-storm, .frame-plasma, .frame-glitch, .frame-holo, .frame-molten, .frame-ink, .frame-nova)::before,
+.avatar:is(.frame-inferno, .frame-frost, .frame-nebula, .frame-storm, .frame-plasma, .frame-glitch, .frame-holo, .frame-molten, .frame-ink, .frame-nova)::after {
+  content: ''; position: absolute; inset: -25%; pointer-events: none;
+  background: var(--art, none) 0 0 / 100% 100% no-repeat;
+}
+/* Mask layers: the picture's shape, in the player's colour (or white, for sparks). */
+.avatar:is(.frame-plasma, .frame-ink)::before, .avatar:is(.frame-plasma, .frame-holo)::after {
+  background: var(--fill, var(--accent));
+  -webkit-mask: var(--art) 0 0 / var(--sheet, 100%) 100% no-repeat; mask: var(--art) 0 0 / var(--sheet, 100%) 100% no-repeat;
+}
+@keyframes fx-sprite { from { background-position: 0 0; } to { background-position: 100% 0; } }
+@keyframes fx-sprite-mask { from { -webkit-mask-position: 0 0; mask-position: 0 0; } to { -webkit-mask-position: 100% 0; mask-position: 100% 0; } }
+@keyframes fx-breathe { from { opacity: .3; } to { opacity: 1; } }
+
+/* Ink blot: a splash of ink in the player's colour (static). */
+.avatar.frame-ink::before { --art: url(/frames/ink.webp); }
+
+/* Glitch: the ring splits into cyan and magenta copies, and every few seconds it jitters and tears. CSS only. */
+.avatar.frame-glitch { box-shadow: 0 0 0 var(--gap) var(--surface), 0 0 0 calc(var(--gap) + var(--ring)) var(--accent); }
+.avatar.frame-glitch::before, .avatar.frame-glitch::after {
+  inset: calc(-1 * (var(--gap) + var(--ring))); border-radius: 50%; border: var(--ring) solid #00d8f0; opacity: .6;
+  transform: translate(-2%, .5%); animation: glitch-a 3.9s steps(1) infinite;
+}
+.avatar.frame-glitch::after { border-color: #ff2fd0; transform: translate(2%, -.5%); animation-name: glitch-b; }
+@keyframes glitch-a {
+  0%, 86%, 100% { transform: translate(-2%, .5%); }
+  87% { transform: translate(-7%, 2%) scaleX(1.04); opacity: 1; } 89% { transform: translate(4%, -2%); } 91% { transform: translate(-5%, 0) scaleY(.96); } 93% { transform: translate(2%, 3%); } 95% { transform: translate(-2%, .5%); opacity: .6; }
+}
+@keyframes glitch-b {
+  0%, 86%, 100% { transform: translate(2%, -.5%); }
+  87% { transform: translate(6%, -3%); opacity: 1; } 89% { transform: translate(-5%, 1%) scaleX(.96); } 91% { transform: translate(6%, 1%); } 93% { transform: translate(-2%, -2%) scaleY(1.04); } 95% { transform: translate(2%, -.5%); opacity: .6; }
+}
+
+/* Holo foil: a trading-card foil ring; a shine sweeps across it, then rests. */
+.avatar.frame-holo::before { --art: url(/frames/holo.webp); }
+.avatar.frame-holo::after { --art: url(/frames/holo-sheen.webp); --sheet: 900%; --fill: #fff; animation: fx-sheen calc(4.4s * var(--calm)) infinite; }
+@keyframes fx-sheen {
+  0% { -webkit-mask-position: 0 0; mask-position: 0 0; animation-timing-function: steps(8, jump-end); }
+  32%, 100% { -webkit-mask-position: 100% 0; mask-position: 100% 0; }
+}
+
+/* Frostbite: a crown of ice crystals with glints hopping from tip to tip. */
+.avatar.frame-frost::before { --art: url(/frames/frost.webp); }
+.avatar.frame-frost::after { --art: url(/frames/frost-glint.webp); background-size: 800% 100%; animation: fx-sprite calc(2.6s * var(--calm)) steps(8, jump-none) infinite; }
+
+/* Thunderhead: thunderclouds rolling round, with lightning cracking across now and then. */
+.avatar.frame-storm::before { --art: url(/frames/storm.webp); animation: halo-turn calc(70s * var(--calm)) linear infinite; }
+.avatar.frame-storm::after { --art: url(/frames/storm-bolt.webp); opacity: 0; animation: storm-flash 6.5s linear infinite; }
+@keyframes storm-flash { 0%, 84%, 100% { opacity: 0; } 85% { opacity: 1; } 87% { opacity: .15; } 89% { opacity: .9; } 93% { opacity: 0; } }
+
+/* Plasma: crackling filaments in the player's colour, with a white-hot spark racing round. */
+.avatar.frame-plasma::before {
+  --art: url(/frames/plasma.webp); --sheet: 800%; --fill: color-mix(in srgb, var(--accent) 75%, #fff);
+  filter: drop-shadow(0 0 3px var(--accent)); animation: fx-sprite-mask calc(.9s * var(--calm)) steps(8, jump-none) infinite;
+}
+.avatar.frame-plasma::after { --art: url(/frames/spark.webp); --fill: #fff; filter: drop-shadow(0 0 2px var(--accent)); animation: halo-turn calc(2.4s * var(--calm)) linear infinite; }
+
+/* Inferno: real flames licking up off the avatar. */
+.avatar.frame-inferno { box-shadow: 0 0 0 var(--gap) var(--surface), 0 0 0 calc(var(--gap) + 1px) #f76707; }
+.avatar.frame-inferno::before { --art: url(/frames/inferno.webp); background-size: 800% 100%; animation: fx-sprite calc(.9s * var(--calm)) steps(8, jump-none) infinite; }
+
+/* Nebula: a turning cloud of violet and blue gas, with stars that twinkle as they drift the other way. */
+.avatar.frame-nebula::before { --art: url(/frames/nebula.webp); animation: halo-turn calc(60s * var(--calm)) linear infinite; }
+.avatar.frame-nebula::after { --art: url(/frames/nebula-stars.webp); animation: halo-turn calc(90s * var(--calm)) linear infinite reverse, fx-breathe calc(2.6s * var(--calm)) ease-in-out infinite alternate; }
+
+/* Molten core: cooling lava with glowing cracks that slowly turn; a glow over the cracks breathes. */
+.avatar.frame-molten::before { --art: url(/frames/molten.webp); animation: halo-turn calc(120s * var(--calm)) linear infinite; }
+.avatar.frame-molten::after { --art: url(/frames/molten-glow.webp); animation: halo-turn calc(120s * var(--calm)) linear infinite, fx-breathe calc(2.8s * var(--calm)) ease-in-out infinite alternate; }
+
+/* Supernova (level 100): a white-hot ring, a slowly turning burst of rays, and glints at the tips. */
+.avatar.frame-nova { box-shadow: 0 0 0 var(--gap) var(--surface), 0 0 0 calc(var(--gap) + var(--ring)) #ffe7a3, 0 0 calc(var(--mark) * .6) calc(var(--ring) * 2) rgba(255, 160, 40, .55); }
+.avatar.frame-nova::before { --art: url(/frames/nova.webp); animation: halo-turn calc(40s * var(--calm)) linear infinite; }
+.avatar.frame-nova::after { --art: url(/frames/nova-glint.webp); background-size: 800% 100%; animation: fx-sprite calc(2.4s * var(--calm)) steps(8, jump-none) infinite; }
+
+/* Sprite sheets need the main thread every frame, so only big avatars (one per profile) play them. Smaller ones, which
+   come many to a list, get stand-ins the compositor runs alone: a flicker, a twinkle, a slow turn. */
+.avatar:not(.big).frame-inferno::before { animation-name: fx-flicker; animation-duration: 1.9s; animation-timing-function: steps(1); }
+.avatar:not(.big):is(.frame-frost, .frame-nova)::after { animation-name: fx-breathe; animation-duration: 2.2s; animation-timing-function: ease-in-out; animation-direction: alternate; }
+.avatar:not(.big).frame-plasma::before { animation-name: halo-turn; animation-duration: 9s; animation-timing-function: linear; }
+.avatar:not(.big).frame-holo::before { animation: halo-turn 36s linear infinite; }
+.avatar:not(.big).frame-holo::after { animation: none; opacity: 0; }
+@keyframes fx-flicker { 0%, 100% { opacity: 1; } 18% { opacity: .78; } 30% { opacity: .95; } 52% { opacity: .84; } 70% { opacity: 1; } 84% { opacity: .88; } }
+
+/* After the rules above, whose animation shorthand would reset it. */
+.avatar:is(.frame-inferno, .frame-frost, .frame-nebula, .frame-storm, .frame-plasma, .frame-glitch, .frame-holo, .frame-molten, .frame-ink, .frame-nova)::before, .avatar:is(.frame-inferno, .frame-frost, .frame-nebula, .frame-storm, .frame-plasma, .frame-glitch, .frame-holo, .frame-molten, .frame-ink, .frame-nova)::after { animation-delay: calc(var(--seed, 0) * -24s); }
+
+@media (prefers-reduced-motion: reduce) {
+  .avatar:is(.frame-inferno, .frame-frost, .frame-nebula, .frame-storm, .frame-plasma, .frame-glitch, .frame-holo, .frame-molten, .frame-ink, .frame-nova)::before,
+  .avatar:is(.frame-inferno, .frame-frost, .frame-nebula, .frame-storm, .frame-plasma, .frame-glitch, .frame-holo, .frame-molten, .frame-ink, .frame-nova)::after { animation: none !important; }
+}
+
 /* Pickers in the Edit form */
 .reward-picker { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 2px; }
 .reward-picker button { position: relative; display: grid; place-items: center; cursor: pointer; font: inherit; padding: 0; }
 .swatch { width: 30px; height: 30px; border-radius: 50%; border: 0; background: var(--accent); color: var(--accent-ink); }
 .swatch.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+/* Game settings' accent swatches (styles.css) share the class: inside the profile picker each swatch shows its own colour. */
+.reward-picker .swatch { width: 30px; height: 30px; background: var(--accent); box-shadow: none; }
+.reward-picker .swatch.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
 .frame-opt { width: 38px; height: 38px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
 .frame-opt .avatar { width: 24px; height: 24px; font-size: .72rem; --mark: 11px; }
 .frame-opt.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.reward-picker .locked { opacity: .4; }
-.reward-picker .locked .avatar { filter: grayscale(1); }
-.swatch.locked { filter: saturate(.35); }
-.reward-picker .lock { position: absolute; }
-.frame-opt .lock { right: 2px; bottom: 2px; color: var(--muted); }
-.reward-hint { color: var(--muted); }
+/* Locked options keep their real look (so you can see what you'd get), with a small lock in the corner. */
+.reward-picker .locked { border-style: dashed; }
+.reward-picker .lock { position: absolute; right: -3px; bottom: -3px; width: 15px; height: 15px; padding: 2px; border-radius: 50%;
+  background: var(--surface); color: var(--muted); box-shadow: 0 0 0 1px var(--border); }
+.reward-picker .swatch.locked { box-shadow: none; }
+.reward-picker .trying { outline: 2px dashed var(--accent); outline-offset: 2px; }
+.try-on { display: flex; align-items: center; gap: .9rem; padding: .7rem .2rem .45rem 14px; color: var(--text); }
+.try-on .avatar { flex: none; }
+.reward-hint { color: var(--muted); display: grid; gap: .35rem; }
+/* The Stars shop: Buy under a tapped locked color or frame. */
+.stars-amt { font-family: var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.stars-amt > span:first-child, .star-gain > span:first-child { color: var(--pencil, var(--accent)); margin-right: .2em; font-family: var(--font); }
+.shop-row { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem .6rem; color: var(--text); }
+.shop-row .btn { white-space: nowrap; }
+.shop-row .error { margin: 0; flex-basis: 100%; }
+.star-line { display: flex; align-items: center; gap: .3rem; margin-top: .25rem; color: var(--muted); }
+.star-line .stars-amt { color: var(--text); font-weight: 600; }
 
 /* The profile color, quietly, on the head card */
 .profile-head { background: linear-gradient(color-mix(in srgb, var(--accent) 6%, var(--surface)), var(--surface) 110px); border-color: color-mix(in srgb, var(--accent) 22%, var(--border)); }
@@ -321,6 +435,9 @@ a.creator-badge:hover { filter: brightness(1.1); }
 
 /* Narrow screens: the account bar drops the @username and creator badge before it would overflow. */
 .account-me { overflow: hidden; }
+/* …but let avatar frames' art reach past it (where the browser can). */
+@supports (overflow-clip-margin: 8px) { .account-me { overflow: clip; overflow-clip-margin: 8px; } }
+.account-me > .avatar { margin-inline: 3px 1px; }
 @media (max-width: 420px) {
   .profile-top .account-me .muted, .profile-top .account-me .creator-badge { display: none; }
   .account-me .creator-badge + .muted { display: none; }
@@ -427,12 +544,16 @@ a.creator-badge:hover { filter: brightness(1.1); }
 /* XP after a game */
 .xp-news { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; justify-content: center; margin: .5rem auto 0; font-size: .88rem; }
 .xp-news .xp-gain { font-weight: 700; color: var(--accent); }
+.xp-news .star-gain { font-family: var(--mono); font-weight: 600; font-variant-numeric: tabular-nums; }
 .xp-news .level-up { padding: .1rem .5rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .xp-news .xp-bar > i { animation: xp-fill .9s ease both; }
 @keyframes xp-fill { from { width: var(--from, 0%); } }
 @media (prefers-reduced-motion: reduce) { .xp-news .xp-bar > i { animation: none; } }
 .my-level { align-items: center; margin-bottom: .4rem; }
 .my-level input { width: 5.5rem; }
+.star-bar { align-items: center; flex-wrap: wrap; margin: .3rem 0 .2rem; }
+.star-bar input { width: 6rem; }
+.star-btns { display: flex; gap: .4rem; flex-wrap: nowrap; }
 
 /* XP boost chip: small and quiet, in the accent color */
 .boost-chip { display: inline-block; margin-left: .4rem; padding: .05rem .5rem; border-radius: 999px; font-size: .74rem; font-weight: 500; line-height: 1.5; vertical-align: .1em; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }

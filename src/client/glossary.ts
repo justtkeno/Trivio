@@ -29,6 +29,7 @@ export const GLOSSARY = {
   ppth: { title: 'Points per tossup heard', text: 'Points divided by tossups you were there for. It compares players fairly even when games are different lengths.' },
   depth: { title: 'Buzz depth', text: 'How far into the question you buzz on correct answers, on average. Lower means earlier, which means you knew it from harder clues.' },
   conversion: { title: 'Conversion', text: 'The share of tossups you heard that you got right.' },
+  stars: { title: 'Stars', text: 'What you spend in the shop. Every game saved to your account earns them (1 for every 5 XP, plus 25 each time you level up). Spend them on profile colors and avatar frames in Edit profile: tap a locked one.' },
   pn: { title: 'P / 10 / N', text: 'Powers, tens (correct after the power mark) and negs.' },
 } satisfies Record<string, Term>;
 

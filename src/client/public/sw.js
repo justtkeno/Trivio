@@ -52,6 +52,19 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  // Avatar frame pictures keep their names when redrawn: answer from the cache at once, and refresh it in the background.
+  if (url.pathname.startsWith('/frames/')) {
+    event.respondWith(caches.open(VERSION).then((c) => c.match(req).then((hit) => {
+      const net = fetch(req).then((res) => {
+        if (res.ok && (res.headers.get('content-type') || '').startsWith('image/')) c.put(req, res.clone());
+        return res;
+      });
+      if (hit) { event.waitUntil(net.catch(() => {})); return hit; }
+      return net;
+    })));
+    return;
+  }
+
   // Pages: network first, fall back to the cached app shell (all routes render the same page).
   // If the network is slow (the server waking up), the cached shell opens after SLOW_MS; the fresh page still updates the cache.
   if (req.mode === 'navigate') {

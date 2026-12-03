@@ -164,6 +164,9 @@ export interface PublicPlayer {
   /** Signed-in players: their level and profile picture. */
   level?: number;
   pic?: string;
+  /** Signed-in players: profile color and avatar frame ids (missing = the defaults). */
+  color?: string;
+  frame?: string;
   /** Round trip to the server in ms, measured by the server (online people only). Display only: it never changes a ruling. */
   ping?: number;
   /** The host, reader or an admin muted this player in chat. */

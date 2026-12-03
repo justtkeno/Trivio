@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { Preset } from '../shared/presets';
 import type { Me, ProfileView } from '../shared/accounts';
-import type { TitleOption, Visibility } from '../shared/profile';
+import type { RewardKind, TitleOption, Visibility } from '../shared/profile';
 import type { BoostView, LevelInfo } from '../shared/levels';
 import { prefs, socket } from './socket';
 
@@ -143,6 +143,28 @@ export async function updateMe(patch: { displayName?: string; bio?: string; visi
   return user;
 }
 
+/** Buy a profile color or avatar frame with Stars. It's unlocked afterwards but not put on. */
+export async function buyReward(kind: RewardKind, id: string) {
+  const { user } = await api<{ user: Me }>('/me/buy', { method: 'POST', body: { kind, id } });
+  set(user);
+  return user;
+}
+
+/**
+ * After an admin changed an account's badges, XP or Stars: an open profile of it loads again (`qb-account-changed`),
+ * and when it's this account, so does the account itself (look, level, balance).
+ */
+function changed<T>(username: string, r: T): T {
+  window.dispatchEvent(new CustomEvent('qb-account-changed', { detail: username.toLowerCase() }));
+  if (me && me.username.toLowerCase() === username.toLowerCase()) void loadAccount();
+  return r;
+}
+
+/** Admin: give (or with a negative number, take) Stars, or set the balance. */
+export async function adminSetStars(username: string, change: { add: number } | { set: number }) {
+  return changed(username, await api<{ ok: true; stars: number }>(`/admin/users/${encodeURIComponent(username)}/stars`, { method: 'POST', body: change }));
+}
+
 /** The titles this account can equip (given by an admin, or earned with badges) and the one it wears. */
 export async function fetchTitles() {
   return api<{ options: TitleOption[]; equipped: string | null }>('/me/titles');
@@ -155,12 +177,12 @@ export async function adminSetTitles(username: string, titles: string[]) {
 
 /** Admin: set exactly which badges are given to an account (on top of the ones they earn). */
 export async function adminSetBadges(username: string, badges: string[]) {
-  return api<{ ok: true; grantedBadges: string[] }>(`/admin/users/${encodeURIComponent(username)}/badges`, { method: 'POST', body: { badges } });
+  return changed(username, await api<{ ok: true; grantedBadges: string[] }>(`/admin/users/${encodeURIComponent(username)}/badges`, { method: 'POST', body: { badges } }));
 }
 
 /** Admin: change an account's XP (yours too). `add` can be negative; `level` sets the start of that level; `earned` goes back to what their games are worth. */
 export async function adminSetXp(username: string, change: { add: number } | { level: number } | { earned: true }) {
-  return api<{ ok: true; levelInfo: LevelInfo }>(`/admin/users/${encodeURIComponent(username)}/xp`, { method: 'POST', body: change });
+  return changed(username, await api<{ ok: true; levelInfo: LevelInfo }>(`/admin/users/${encodeURIComponent(username)}/xp`, { method: 'POST', body: change }));
 }
 
 /** Admin: reset someone's display name (to their username) and/or clear their bio. */
@@ -173,7 +195,7 @@ export async function adminResetProfile(username: string, what: { name: boolean;
 
 /** Admin: unlock every badge for an account (yours too), or put it back to what they earned. */
 export async function adminUnlockBadges(username: string, unlock: boolean) {
-  return api<{ ok: true; unlocked: boolean }>(`/admin/users/${encodeURIComponent(username)}/badges`, { method: 'POST', body: { unlock } });
+  return changed(username, await api<{ ok: true; unlocked: boolean }>(`/admin/users/${encodeURIComponent(username)}/badges`, { method: 'POST', body: { unlock } }));
 }
 
 /** Upload a profile picture (a square JPEG made by `squareJpeg`). */
@@ -226,13 +248,13 @@ window.addEventListener('qb-settings', (e) => {
 
 // ---------- XP from the last finished game ----------
 
-export interface XpNews { gained: number; before: LevelInfo; after: LevelInfo; unlocked: string[]; boost?: number; at: number }
+export interface XpNews { gained: number; before: LevelInfo; after: LevelInfo; unlocked: string[]; boost?: number; stars?: { gained: number; total: number }; at: number }
 let xpNews: XpNews | null = null;
 const xpListeners = new Set<() => void>();
 
 socket.on('account:xp', (x: Omit<XpNews, 'at'>) => {
   xpNews = { ...x, at: Date.now() };
-  if (me) set({ ...me, level: x.after.level });
+  if (me) set({ ...me, level: x.after.level, ...(x.stars ? { stars: x.stars.total } : {}) });
   xpListeners.forEach((l) => l());
 });
 
@@ -249,6 +271,8 @@ export function useXpBoost() {
 
 // An admin changed this account's XP.
 socket.on('account:level', (level: number) => { if (me) set({ ...me, level }); });
+// An admin changed this account's Stars.
+socket.on('account:stars', (stars: number) => { if (me) set({ ...me, stars }); });
 
 /** The XP the last game gave this account (null until a game ends while logged in). */
 export function useXpNews() {

@@ -33,7 +33,11 @@ export interface RoomIO {
 }
 
 /** A logged-in player's account, attached when they join. */
-export interface JoinAccount { id: string; username: string; admin?: boolean; title?: string; level?: number; pic?: string }
+export interface JoinAccount { id: string; username: string; admin?: boolean; title?: string; level?: number; pic?: string; color?: string; frame?: string }
+/** How a signed-in player's avatar looks in rooms: profile color and frame (missing = the defaults) and picture. */
+export interface SeatLook { color?: string; frame?: string; pic?: string }
+/** The look's fields for a seat, every one present (undefined clears an old value; JSON leaves it out). */
+const seatLook = (l: SeatLook): SeatLook => ({ color: l.color || undefined, frame: l.frame || undefined, pic: l.pic || undefined });
 
 export class ActionError extends Error {}
 const fail = (msg: string): never => { throw new ActionError(msg); };
@@ -108,6 +112,8 @@ export const TIMING = {
 
 interface Player {
   id: string; token: string; name: string; online: boolean; teamId: string | null; bot?: BotSkill; accountId?: string; username?: string; admin?: boolean; level?: number; pic?: string; ping?: number;
+  /** Signed-in players: their profile color and avatar frame (missing = the defaults). */
+  color?: string; frame?: string;
   /** The title they equipped on their account (shown with their name). */
   title?: string;
   /** The host, reader or an admin stopped this player from chatting. */
@@ -550,7 +556,7 @@ export class Room {
       existing.online = true;
       if (clean) existing.name = clean;
       if (account && !existing.accountId) { existing.accountId = account.id; existing.username = account.username; }
-      if (account && existing.accountId === account.id) { existing.level = account.level; existing.pic = account.pic; }
+      if (account && existing.accountId === account.id) { existing.level = account.level; Object.assign(existing, seatLook(account)); }
       // Admin powers need the admin to be logged in right now, not just a saved seat token.
       existing.admin = (account && existing.accountId === account.id && account.admin) || undefined;
       // The title follows the account (a newly equipped one shows on the next reconnect).
@@ -567,7 +573,7 @@ export class Room {
     if (this.s.players.length >= 60) fail('This room is full.');
     const p: Player = {
       id: rid(), token: rid(24), name: clean, online: true, teamId: null,
-      ...(account ? { accountId: account.id, username: account.username, ...(account.admin ? { admin: true } : {}), ...(account.title ? { title: account.title } : {}), ...(account.level ? { level: account.level } : {}), ...(account.pic ? { pic: account.pic } : {}) } : {}),
+      ...(account ? { accountId: account.id, username: account.username, ...(account.admin ? { admin: true } : {}), ...(account.title ? { title: account.title } : {}), ...(account.level ? { level: account.level } : {}), ...seatLook(account) } : {}),
     };
     this.s.players.push(p);
     if (this.s.settings.mode === 'teams') this.autoAssign(p);
@@ -588,6 +594,16 @@ export class Room {
     const before = p.ping;
     p.ping = before == null ? ms : before * 0.6 + ms * 0.4;
     if (before == null || pingQuality(before) !== pingQuality(p.ping)) this.broadcast();
+  }
+
+  /** A signed-in player changed their profile color, frame or picture: show it on their seat. */
+  setLook(accountId: string, look: SeatLook) {
+    const p = this.s.players.find((x) => x.accountId === accountId);
+    if (!p) return;
+    const next = seatLook(look);
+    if (p.color === next.color && p.frame === next.frame && p.pic === next.pic) return;
+    Object.assign(p, next);
+    this.broadcast();
   }
 
   setLevel(accountId: string, level: number) {
@@ -2113,7 +2129,7 @@ export class Room {
       : [];
     const streaks = this.streaks();
     const over = this.s.phase === 'gameOver';
-    const players = this.s.players.map((p) => ({ id: p.id, name: p.name, online: p.online, teamId: this.teamOf(p.id), stats: stats[p.id], ...streaks[p.id], ...(p.bot ? { bot: p.bot } : {}), ...(p.username ? { username: p.username } : {}), ...(p.admin ? { admin: true } : {}), ...(p.title ? { title: p.title } : {}), ...(p.level ? { level: p.level } : {}), ...(p.pic ? { pic: p.pic } : {}), ...(p.ping != null && p.online && !p.bot ? { ping: Math.round(p.ping) } : {}), ...(p.muted ? { muted: true } : {}), ...(over && this.s.again?.includes(p.id) ? { ready: true } : {}) }));
+    const players = this.s.players.map((p) => ({ id: p.id, name: p.name, online: p.online, teamId: this.teamOf(p.id), stats: stats[p.id], ...streaks[p.id], ...(p.bot ? { bot: p.bot } : {}), ...(p.username ? { username: p.username } : {}), ...(p.admin ? { admin: true } : {}), ...(p.title ? { title: p.title } : {}), ...(p.level ? { level: p.level } : {}), ...(p.pic ? { pic: p.pic } : {}), ...(p.color ? { color: p.color } : {}), ...(p.frame ? { frame: p.frame } : {}), ...(p.ping != null && p.online && !p.bot ? { ping: Math.round(p.ping) } : {}), ...(p.muted ? { muted: true } : {}), ...(over && this.s.again?.includes(p.id) ? { ready: true } : {}) }));
     // FFA bonus totals live on each player's "team" (themselves).
     const ffaTeams = this.s.settings.mode === 'ffa'
       ? this.s.players.map((p) => ({ id: p.id, name: p.name, playerIds: [p.id], captainId: p.id, ...computeTeamTotals(p.id, this.s.rulings, this.s.adjustments) }))

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { BOOST_MINUTES, BOOST_MULTIPLIERS, fmtMultiplier } from '../../shared/levels';
 import { adminUnlockBadges, useAccount } from '../account';
 import { call } from '../socket';
-import { MyLevel } from './AdminXp';
+import { AdminStars, MyLevel } from './AdminXp';
 
 type Run = (fn: () => Promise<string | void>) => Promise<void>;
 interface BoostRow { id: string; multiplier: number; startedAt: number; endsAt: number; username: string | null }
@@ -99,6 +99,9 @@ export function AdminAbuse({ run, busy }: { run: Run; busy: boolean }) {
           <h3>My level{me.level ? <span className="muted small"> · now {me.level}</span> : null}</h3>
           <MyLevel username={me.username} level={me.level} run={run} busy={busy} />
           <p className="muted small">Unlocks every color, frame and title up to that level. “Back to earned XP” puts it back to what your games are worth.</p>
+
+          <h3>My Stars<span className="muted small"> · now ★{me.stars.toLocaleString()}</span></h3>
+          <AdminStars username={me.username} mine run={run} busy={busy} />
 
           <h3>My badges</h3>
           <div className="row gap">

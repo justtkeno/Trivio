@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,7 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Accounts, jpegSize } from '../src/server/accounts/accounts';
 import { FileAccountStore } from '../src/server/accounts/store';
 import type { GameRecord } from '../src/shared/accounts';
-import { LEVEL_TITLES, MAX_LEVEL, levelFor, titleFor, unlockedBetween, xpAtLevel, xpForGame, xpParts, xpToNext } from '../src/shared/levels';
+import { LEVEL_TITLES, MAX_LEVEL, MILESTONES, levelFor, titleFor, unlockedBetween, xpAtLevel, xpForGame, xpParts, xpToNext } from '../src/shared/levels';
 import { AVATAR_FRAMES, PROFILE_COLORS, isUnlocked, lookFor, BADGES } from '../src/shared/profile';
 
 const game = (over: Partial<GameRecord> = {}): GameRecord => ({
@@ -63,6 +63,15 @@ describe('levels', () => {
     const rewards = [...PROFILE_COLORS.map((r) => ({ ...r, kind: 'color' })), ...AVATAR_FRAMES.map((r) => ({ ...r, kind: 'frame' }))];
     expect(unlockedBetween(2, 5, rewards)).toEqual(['Buzzer title', 'Mint color', 'Bronze ring frame']);
     expect(unlockedBetween(5, 5, rewards)).toEqual([]);
+    expect(unlockedBetween(95, 100, rewards)).toEqual(['Supernova frame']);
+  });
+
+  it('draws every frame, and every picture a frame uses exists', () => {
+    const css = readFileSync(join(__dirname, '../src/client/accounts.css'), 'utf8');
+    for (const f of AVATAR_FRAMES) if (f.id !== 'none') expect(css, f.id).toContain(`.frame-${f.id}`);
+    const pics = [...css.matchAll(/url\(\/frames\/([\w-]+\.webp)\)/g)].map((m) => m[1]);
+    expect(pics.length).toBeGreaterThan(5);
+    for (const p of pics) expect(existsSync(join(__dirname, '../src/client/public/frames', p)), p).toBe(true);
   });
 
   it('locks level rewards until the level, and shows the default after', () => {
@@ -77,6 +86,8 @@ describe('levels', () => {
     expect(lookFor({ color: 'lime', xp: 0, grantedBadges: ['debut'] }, new Set(['debut'])).color).toBe('orange');
     // Every reward is unlocked one way or another, except the defaults.
     for (const r of [...PROFILE_COLORS, ...AVATAR_FRAMES]) expect(!!r.badge !== !!r.level || (!r.badge && !r.level)).toBe(true);
+    // Every level reward shows in the profile's list of milestones.
+    for (const r of [...PROFILE_COLORS, ...AVATAR_FRAMES]) if (r.level) expect(MILESTONES).toContain(r.level);
   });
 });
 

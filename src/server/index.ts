@@ -107,6 +107,19 @@ accounts.onLevel = (accountId, level) => {
   for (const room of store.all()) room.setLevel(accountId, level);
 };
 
+accounts.onStars = (accountId, stars) => {
+  for (const s of io.sockets.sockets.values()) if (accounts.of(s)?.id === accountId) s.emit('account:stars', stars);
+};
+
+// A new profile color, frame or picture shows at once: on the account's sockets (for rooms joined later) and on its seats.
+accounts.onLook = (accountId, look) => {
+  for (const s of io.sockets.sockets.values()) {
+    const a = accounts.of(s);
+    if (a?.id === accountId) { a.color = look.color; a.frame = look.frame; a.pic = look.pic; }
+  }
+  for (const room of store.all()) room.setLook(accountId, look);
+};
+
 // A username change follows the account onto leaderboards and into any room it's sitting in.
 accounts.onRename = async (accountId, _from, to) => {
   const key = playerKeyFor(accountId, null)!;
@@ -209,6 +222,8 @@ if (existsSync(CLIENT_DIR)) {
       // The service worker and page must always be re-checked; hashed assets never change.
       if (path.endsWith('sw.js') || path.endsWith('.html') || path.endsWith('.webmanifest')) res.setHeader('Cache-Control', 'no-cache');
       else if (path.includes('/assets/')) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+      // Avatar frame pictures (not hashed, so not forever): a day, then re-checked.
+      else if (path.includes('/frames/')) res.setHeader('Cache-Control', 'public, max-age=86400');
     },
   }));
   // A build file that isn't here (one from before the last deploy) is a 404, not the app page: the page's lazy
@@ -244,7 +259,7 @@ function roomIO(code: string): RoomIO {
             const a = accounts.of(s);
             if (a?.id !== g.accountId) continue;
             a.level = g.after.level;
-            s.emit('account:xp', { gained: g.gained, before: g.before, after: g.after, unlocked: g.unlocked, ...(g.boost ? { boost: g.boost } : {}) });
+            s.emit('account:xp', { gained: g.gained, before: g.before, after: g.after, unlocked: g.unlocked, ...(g.boost ? { boost: g.boost } : {}), ...(g.stars ? { stars: g.stars } : {}) });
           }
           store.get(code)?.setLevel(g.accountId, g.after.level);
         }

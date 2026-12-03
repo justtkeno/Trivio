@@ -408,6 +408,26 @@ describe('players', () => {
     expect(room.join('Alex', token).playerId).toBe(playerId);
     expect(room.s.players).toHaveLength(1);
   });
+
+  it('shows a signed-in player\'s profile color, frame and picture, and follows changes to them', () => {
+    const room = new Room('TEST', io, { qbreader: fakeProvider() });
+    const account = { id: 'acc1', username: 'ann', color: 'teal', frame: 'halo', pic: '/api/avatar/ann?v=1' };
+    const { playerId, token } = room.join('Ann', undefined, account);
+    const guest = room.join('Bob').playerId;
+    const seat = () => room.snapshot(playerId).players.find((p) => p.id === playerId)!;
+    expect(seat()).toMatchObject({ color: 'teal', frame: 'halo', pic: '/api/avatar/ann?v=1' });
+    expect(room.snapshot(playerId).players.find((p) => p.id === guest)).not.toHaveProperty('frame');
+    // A new look shows at once; dropping the picture or going back to the default frame clears them.
+    room.setLook('acc1', { color: 'rose' });
+    expect(seat()).toMatchObject({ color: 'rose' });
+    expect(seat()).not.toHaveProperty('frame');
+    expect(seat()).not.toHaveProperty('pic');
+    // Rejoining picks up whatever the account has now.
+    room.disconnect(playerId);
+    room.join('Ann', token, { ...account, color: undefined, frame: 'gold', pic: undefined });
+    expect(seat()).toMatchObject({ frame: 'gold' });
+    expect(seat()).not.toHaveProperty('color');
+  });
 });
 
 describe('handing over the host seat', () => {

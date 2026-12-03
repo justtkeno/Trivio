@@ -127,7 +127,16 @@ export interface Reward {
   badge?: string;
   /** The level that unlocks it. Neither: always available (the default). */
   level?: number;
+  /** Stars it costs in the shop, for anyone who hasn't unlocked it yet. Missing: it can only be earned. */
+  price?: number;
 }
+
+/** What the shop sells. Bought items are saved on the account as `<kind>:<id>` (see `ownedOf`). */
+export type RewardKind = 'color' | 'frame';
+export const ownedKey = (kind: RewardKind, id: string) => `${kind}:${id}`;
+/** The ids of one kind of reward among an account's bought items. */
+export const ownedOf = (owned: readonly string[] | null | undefined, kind: RewardKind) =>
+  new Set((owned ?? []).filter((k) => k.startsWith(`${kind}:`)).map((k) => k.slice(kind.length + 1)));
 
 /** An accent color: `light` for the light theme, `dark` for the dark theme (each reads well with that theme's accent ink). */
 export interface ProfileColor extends Reward { light: string; dark: string }
@@ -138,38 +147,50 @@ export const DEFAULT_FRAME = 'none';
 /** Easier badges first, the hardest last. */
 export const PROFILE_COLORS: ProfileColor[] = [
   { id: 'orange', name: 'Ember', light: '#d9480f', dark: '#ea7a4b' },
-  { id: 'slate', name: 'Slate', light: '#495057', dark: '#adb5bd', badge: 'dailyDebut' },
-  { id: 'blue', name: 'Lake', light: '#1971c2', dark: '#4dabf7', badge: 'debut' },
-  { id: 'teal', name: 'Lagoon', light: '#0c8599', dark: '#3bc9db', badge: 'firstPower' },
-  { id: 'rose', name: 'Rose', light: '#c2255c', dark: '#f783ac', badge: 'onFire' },
-  { id: 'pine', name: 'Pine', light: '#087f5b', dark: '#38d9a9', badge: 'dailyWeek' },
-  { id: 'violet', name: 'Violet', light: '#6741d9', dark: '#9775fa', badge: 'powerHungry' },
-  { id: 'gold', name: 'Gold', light: '#9a6700', dark: '#fcc419', badge: 'dailyWin' },
+  { id: 'slate', name: 'Slate', light: '#495057', dark: '#adb5bd', badge: 'dailyDebut', price: 150 },
+  { id: 'blue', name: 'Lake', light: '#1971c2', dark: '#4dabf7', badge: 'debut', price: 150 },
+  { id: 'teal', name: 'Lagoon', light: '#0c8599', dark: '#3bc9db', badge: 'firstPower', price: 150 },
+  { id: 'rose', name: 'Rose', light: '#c2255c', dark: '#f783ac', badge: 'onFire', price: 150 },
+  { id: 'pine', name: 'Pine', light: '#087f5b', dark: '#38d9a9', badge: 'dailyWeek', price: 150 },
+  { id: 'violet', name: 'Violet', light: '#6741d9', dark: '#9775fa', badge: 'powerHungry', price: 150 },
+  { id: 'gold', name: 'Gold', light: '#9a6700', dark: '#fcc419', badge: 'dailyWin', price: 150 },
   // From levels
-  { id: 'mint', name: 'Mint', light: '#2b8a3e', dark: '#8ce99a', level: 3 },
-  { id: 'plum', name: 'Plum', light: '#862e9c', dark: '#da77f2', level: 8 },
-  { id: 'crimson', name: 'Crimson', light: '#c92a2a', dark: '#ff8787', level: 12 },
-  { id: 'indigo', name: 'Indigo', light: '#3b5bdb', dark: '#91a7ff', level: 18 },
-  { id: 'copper', name: 'Copper', light: '#a8571b', dark: '#f4a261', level: 25 },
-  { id: 'lime', name: 'Lime', light: '#5c940d', dark: '#c0eb75', level: 35 },
+  { id: 'mint', name: 'Mint', light: '#2b8a3e', dark: '#8ce99a', level: 3, price: 250 },
+  { id: 'plum', name: 'Plum', light: '#862e9c', dark: '#da77f2', level: 8, price: 250 },
+  { id: 'crimson', name: 'Crimson', light: '#c92a2a', dark: '#ff8787', level: 12, price: 250 },
+  { id: 'indigo', name: 'Indigo', light: '#3b5bdb', dark: '#91a7ff', level: 18, price: 250 },
+  { id: 'copper', name: 'Copper', light: '#a8571b', dark: '#f4a261', level: 25, price: 250 },
+  { id: 'lime', name: 'Lime', light: '#5c940d', dark: '#c0eb75', level: 35, price: 250 },
 ];
 
 /** Rings and marks around the avatar, drawn in the player's color (`.frame-*` in accounts.css). */
 export const AVATAR_FRAMES: Reward[] = [
   { id: 'none', name: 'No frame' },
-  { id: 'ring', name: 'Ring', badge: 'firstWin' },
-  { id: 'dashed', name: 'Dashed ring', badge: 'regular' },
-  { id: 'double', name: 'Double ring', badge: 'contender' },
-  { id: 'flame', name: 'Flame', badge: 'unstoppable' },
-  { id: 'star', name: 'Star', badge: 'dailyPerfect' },
-  { id: 'halo', name: 'Halo', badge: 'champion' },
+  { id: 'ring', name: 'Ring', badge: 'firstWin', price: 100 },
+  { id: 'dashed', name: 'Dashed ring', badge: 'regular', price: 150 },
+  { id: 'double', name: 'Double ring', badge: 'contender', price: 250 },
+  { id: 'flame', name: 'Flame', badge: 'unstoppable', price: 400 },
+  { id: 'star', name: 'Star', badge: 'dailyPerfect', price: 400 },
+  { id: 'halo', name: 'Halo', badge: 'champion', price: 900 },
   // From levels
-  { id: 'bronze', name: 'Bronze ring', level: 5 },
-  { id: 'silver', name: 'Silver ring', level: 10 },
-  { id: 'gold', name: 'Gold ring', level: 20 },
-  { id: 'laurel', name: 'Laurel', level: 30 },
-  { id: 'prism', name: 'Prism', level: 40 },
-  { id: 'crown', name: 'Crown', level: 50 },
+  { id: 'bronze', name: 'Bronze ring', level: 5, price: 200 },
+  { id: 'silver', name: 'Silver ring', level: 10, price: 400 },
+  { id: 'gold', name: 'Gold ring', level: 20, price: 700 },
+  { id: 'laurel', name: 'Laurel', level: 30, price: 1000 },
+  { id: 'prism', name: 'Prism', level: 40, price: 1400 },
+  { id: 'crown', name: 'Crown', level: 50, price: 1800 },
+  // Art frames (pictures from scripts/make-frames.mjs, animated in accounts.css): the hardest badges and the top levels
+  { id: 'ink', name: 'Ink blot', badge: 'clean', price: 500 },
+  { id: 'glitch', name: 'Glitch', badge: 'earlyBuzzer', price: 800 },
+  { id: 'holo', name: 'Holo foil', badge: 'century', price: 1000 },
+  { id: 'frost', name: 'Frostbite', badge: 'dailyMonth' },
+  { id: 'storm', name: 'Thunderhead', badge: 'dailyDynasty' },
+  { id: 'plasma', name: 'Plasma', badge: 'powerPlant', price: 1500 },
+  // Frostbite, Thunderhead and Supernova have no price: they can only be earned.
+  { id: 'inferno', name: 'Inferno', level: 60, price: 2200 },
+  { id: 'nebula', name: 'Nebula', level: 70, price: 2800 },
+  { id: 'molten', name: 'Molten core', level: 85, price: 3400 },
+  { id: 'nova', name: 'Supernova', level: 100 },
 ];
 
 const COLOR_BY_ID = new Map(PROFILE_COLORS.map((c) => [c.id, c]));
@@ -182,9 +203,9 @@ export const isFrame = (id: unknown): id is string => typeof id === 'string' && 
 /** Ids of the badges a player has. */
 export const earnedIds = (badges: BadgeState[]) => new Set(badges.filter((b) => b.earned).map((b) => b.id));
 
-/** True when the reward is free, its badge is among `earned`, or its level is reached. */
-export const isUnlocked = (r: Reward, earned: Set<string>, level = 1) =>
-  (!r.badge && !r.level) || (!!r.badge && earned.has(r.badge)) || (!!r.level && level >= r.level);
+/** True when the reward is free, its badge is among `earned`, its level is reached, or it was bought (`owned`, ids of its kind). */
+export const isUnlocked = (r: Reward, earned: Set<string>, level = 1, owned?: Set<string>) =>
+  (!r.badge && !r.level) || (!!r.badge && earned.has(r.badge)) || (!!r.level && level >= r.level) || !!owned?.has(r.id);
 
 /** How the reward is unlocked, for a locked picker option. */
 export const unlockHint = (r: Reward) => (r.level ? `Reach level ${r.level}` : r.badge ? `Earn the ${BADGE_BY_ID.get(r.badge)?.name ?? r.badge} badge` : '');
@@ -195,6 +216,8 @@ export const picUrl = (username: string, version: number) => `/api/avatar/${enco
 /** What an account stores that decides how it looks. */
 export interface StoredLook {
   color?: string | null; frame?: string | null;
+  /** Bought rewards (`<kind>:<id>`). */
+  owned?: string[] | null;
   username?: string; avatarAt?: number | null; xp?: number | null; grantedBadges?: string[] | null;
 }
 
@@ -210,8 +233,8 @@ export function lookFor(stored: StoredLook, earned?: Set<string>): { color: stri
   const f = frameById(stored.frame);
   const lv = rewardLevel(stored);
   return {
-    color: !earned || isUnlocked(c, earned, lv) ? c.id : DEFAULT_COLOR,
-    frame: !earned || isUnlocked(f, earned, lv) ? f.id : DEFAULT_FRAME,
+    color: !earned || isUnlocked(c, earned, lv, ownedOf(stored.owned, 'color')) ? c.id : DEFAULT_COLOR,
+    frame: !earned || isUnlocked(f, earned, lv, ownedOf(stored.owned, 'frame')) ? f.id : DEFAULT_FRAME,
     ...(stored.avatarAt && stored.username ? { pic: picUrl(stored.username, stored.avatarAt) } : {}),
     ...(stored.xp != null ? { level: levelFor(stored.xp).level } : {}),
   };

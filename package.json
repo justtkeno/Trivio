@@ -11,7 +11,8 @@
     "serve": "NODE_ENV=production tsx src/server/index.ts",
     "serve:moved": "NODE_ENV=production tsx src/server/moved.ts",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "frames": "node scripts/make-frames.mjs"
   },
   "engines": {
     "node": ">=20"
@@ -42,6 +43,7 @@
     "@types/react": "^18.3.18",
     "@types/react-dom": "^18.3.5",
     "concurrently": "^9.1.2",
+    "sharp": "^0.33.5",
     "vitest": "^2.1.8"
   }
 }

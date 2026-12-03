@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { MAX_LEVEL, xpAtLevel } from '../../shared/levels';
-import { adminSetXp } from '../account';
+import { adminSetStars, adminSetXp } from '../account';
 
 type Run = (fn: () => Promise<string | void>) => Promise<void>;
 
@@ -67,5 +67,34 @@ export function MyLevel({ username, level, run, busy }: { username: string; leve
       </form>
       <div className="row gap"><AdminXp username={username} mine run={run} busy={busy} /></div>
     </>
+  );
+}
+
+/**
+ * Admin Stars bar for one account (yours too): type an amount, then Give, Take or Set. No pop-ups.
+ * `stars` is the balance when known; `onChange` gets the new one.
+ */
+export function AdminStars({ username, mine, stars, run, busy, onChange }: {
+  username: string; mine?: boolean; stars?: number; run: Run; busy: boolean; onChange?: (stars: number) => void;
+}) {
+  const [amount, setAmount] = useState('100');
+  const n = Math.trunc(Number(amount.replace(/[,\s]/g, '')));
+  const ok = Number.isFinite(n) && n > 0;
+  const go = (change: { add: number } | { set: number }) => void run(async () => {
+    const r = await adminSetStars(username, change);
+    onChange?.(r.stars);
+    return `${mine ? 'You have' : `@${username} has`} ${r.stars.toLocaleString()} Stars now.`;
+  });
+  const id = `stars-${username}`;
+  return (
+    <form className="row gap star-bar" onSubmit={(e) => { e.preventDefault(); if (ok) go({ add: n }); }}>
+      <label className="muted small" htmlFor={id}>Stars{stars != null && <> · has <b>★{stars.toLocaleString()}</b></>}</label>
+      <input id={id} type="number" inputMode="numeric" min={1} max={1_000_000} value={amount} onChange={(e) => setAmount(e.target.value)} />
+      <span className="star-btns">
+      <button className="btn small" disabled={busy || !ok}>+ Give</button>
+      <button type="button" className="btn small" disabled={busy || !ok} onClick={() => go({ add: -n })}>− Take</button>
+      <button type="button" className="btn small ghost" disabled={busy || !(Number.isFinite(n) && n >= 0)} onClick={() => go({ set: Math.max(0, n) })}>Set to</button>
+      </span>
+    </form>
   );
 }

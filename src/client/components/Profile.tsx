@@ -2,11 +2,11 @@ import { Logo } from './Logo';
 import { useEffect, useState } from 'react';
 import { BEST_SUBJECT_MIN_HEARD, BIO_MAX, isLocked, type DailyProfile, type GameRecord, type Look, type ProfileView, type PublicProfile, type SurvivalProfile } from '../../shared/accounts';
 import {
-  AVATAR_FRAMES, BADGE_BY_ID, PIN_MAX, PIN_STATS, PROFILE_COLORS, VISIBILITIES, VISIBILITY_LABEL, colorById, earnedIds, frameById, isUnlocked,
+  AVATAR_FRAMES, BADGE_BY_ID, PIN_MAX, PIN_STATS, PROFILE_COLORS, VISIBILITIES, VISIBILITY_LABEL, colorById, earnedIds, frameById, isUnlocked, ownedOf, type RewardKind,
   type Reward, type Visibility, SPECIAL_TITLES, TITLE_MAX, BADGES, type TitleOption,
 } from '../../shared/profile';
 import { LEVEL_TITLES, MAX_LEVEL, MILESTONES, xpAtLevel, type LevelInfo } from '../../shared/levels';
-import { adminDeleteAccount, adminRemoveAvatar, adminResetProfile, adminSetBadges, adminSetTitles, adminUnlockBadges, fetchProfile, fetchTitles, removeAvatar, updateMe, useAccount } from '../account';
+import { adminDeleteAccount, adminRemoveAvatar, adminResetProfile, adminSetBadges, adminSetTitles, adminUnlockBadges, buyReward, fetchProfile, fetchTitles, removeAvatar, updateMe, useAccount } from '../account';
 import { SettingsMenu } from './AppSettings';
 import { PhotoPicker } from './PhotoPicker';
 import { Announcement } from './Announcement';
@@ -62,6 +62,10 @@ export function Profile({ username }: { username: string }) {
   useEffect(() => {
     setP(null); setErr(null); setDeleted(false);
     fetchProfile(username).then(setP, (e) => setErr(e.message));
+    // An admin changed this account's badges, XP or Stars (maybe from the admin panel over this page): show it now.
+    const reload = (e: Event) => { if ((e as CustomEvent).detail === username.toLowerCase()) fetchProfile(username).then(setP, () => {}); };
+    window.addEventListener('qb-account-changed', reload);
+    return () => window.removeEventListener('qb-account-changed', reload);
   }, [username]);
 
   useEffect(() => { document.title = p ? `${p.displayName} (@${p.username}) · Trivio` : 'Trivio'; }, [p]);
@@ -89,6 +93,7 @@ export function Profile({ username }: { username: string }) {
                 {p.title && <div className="profile-title"><TitleTag title={p.title} /></div>}
                 <div className="muted small">@{p.username} · joined {new Date(p.createdAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</div>
                 {isLocked(p) ? p.level ? <div className="level-line small"><LevelChip level={p.level} /> Level {p.level}</div> : null : <LevelLine info={p.levelInfo} />}
+                {mine && me && <div className="star-line small" title="Stars: earned from every game, spent on profile colors and frames"><Stars n={me.stars} /> Stars<Info term="stars" /></div>}
                 {!isLocked(p) && p.visibility && p.visibility !== 'public' && !editing && (
                   <div className="visibility-note small"><Icon name="lock" /> {p.visibility === 'private' ? (mine ? 'Private: only you can see your stats' : 'Private profile · you can see it as an admin') : (mine ? 'Friends only: only your friends can see your stats' : 'Friends-only profile · you can see it as an admin')}</div>
                 )}
@@ -165,6 +170,43 @@ function LockIcon() {
   return <svg className="lock" viewBox="0 0 16 16" width="11" height="11" aria-hidden="true"><path fill="currentColor" d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2h.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zm1.6 0h3.8V5a1.9 1.9 0 0 0-3.8 0z" /></svg>;
 }
 
+/** "1,500": a Stars amount. */
+export const fmtStars = (n: number) => n.toLocaleString('en-US');
+
+/** A Stars amount with its mark ("★ 1,500"). */
+export function Stars({ n, className = '' }: { n: number; className?: string }) {
+  return <span className={`stars-amt ${className}`}><span aria-hidden="true">★</span>{fmtStars(n)}<span className="sr-only"> Stars</span></span>;
+}
+
+/** Under a picker: what a tapped locked option needs, and a Buy button when the shop sells it. */
+function RewardHint({ r, kind, stars, bought, onBought, preview }: { r: Reward; kind: RewardKind; stars: number; bought: boolean; onBought: () => void; preview: React.ReactNode }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => setErr(null), [r.id]);
+  if (bought) return <div className="reward-hint small"><span><Icon name="check" /> {r.name} is yours. Press Save to wear it.</span></div>;
+  const short = r.price ? r.price - stars : 0;
+  return (
+    <div className="reward-hint small">
+      <div className="try-on">
+        {preview}
+        <span><b>Trying on {r.name}.</b> This is how it looks on you. It isn’t saved until you have it.</span>
+      </div>
+      <span><Icon name="lock" /> {unlockText(r)}</span>
+      {r.price ? (
+        <div className="shop-row">
+          <span>Or buy it now. You have <Stars n={stars} />.</span>
+          <button type="button" className="btn small" disabled={busy || short > 0} onClick={async () => {
+            setBusy(true); setErr(null);
+            try { await buyReward(kind, r.id); onBought(); } catch (e: any) { setErr(e.message); } finally { setBusy(false); }
+          }}>Buy · <Stars n={r.price} /></button>
+          {short > 0 && <span className="muted">{fmtStars(short)} more to go. Every game earns Stars.</span>}
+          {err && <span className="error">{err}</span>}
+        </div>
+      ) : <span className="muted">Not sold in the shop: earn it to wear it.</span>}
+    </div>
+  );
+}
+
 /** What unlocks a reward (a badge or a level), for locked options. */
 function unlockText(r: Reward) {
   if (r.level) return `${r.name} unlocks at level ${r.level}.`;
@@ -228,13 +270,19 @@ function EditProfile({ p, onDone, onPreview, onPic }: { p: PublicProfile; onDone
   const [displayName, setDisplayName] = useState(p.displayName);
   const [color, setColor] = useState(p.color);
   const [frame, setFrame] = useState(p.frame);
-  /** What a tapped locked option needs, shown under its picker. */
-  const [hint, setHint] = useState<{ kind: 'color' | 'frame'; text: string } | null>(null);
+  /** A tapped locked option (what it needs, and Buy), shown under its picker; `bought` once it's bought here. */
+  const [hint, setHint] = useState<{ kind: RewardKind; r: Reward; bought?: boolean } | null>(null);
   const earned = earnedIds(p.badges);
   const level = p.badgesUnlocked ? MAX_LEVEL : p.levelInfo.level;
-  useEffect(() => onPreview({ color, frame }), [color, frame]);
+  /** A tapped locked option is tried on: shown on the avatars here and in the header, never saved. */
+  const trying = hint && !hint.bought ? hint : null;
+  const shownColor = trying?.kind === 'color' ? trying.r.id : color;
+  const shownFrame = trying?.kind === 'frame' ? trying.r.id : frame;
+  useEffect(() => onPreview({ color: shownColor, frame: shownFrame }), [shownColor, shownFrame]);
   const [picBusy, setPicBusy] = useState(false);
   const { me } = useAccount();
+  const stars = me?.stars ?? 0;
+  const ownedColors = ownedOf(me?.owned, 'color'), ownedFrames = ownedOf(me?.owned, 'frame');
   // A new picture shows at once (the account store has its address).
   useEffect(() => { if (me && me.username === p.username && me.pic !== p.pic) onPic(me.pic); }, [me?.pic]);
   const [bio, setBio] = useState(p.bio);
@@ -259,7 +307,7 @@ function EditProfile({ p, onDone, onPreview, onPic }: { p: PublicProfile; onDone
       <div className="field">
         <span>Profile picture</span>
         <div className="row gap pic-row">
-          <Avatar name={displayName || p.displayName} color={color} frame={frame} pic={p.pic} force />
+          <Avatar name={displayName || p.displayName} color={shownColor} frame={shownFrame} pic={p.pic} force />
           <PhotoPicker label={p.pic ? 'Change photo' : 'Choose photo'} onSaved={() => {}} />
           {p.pic && <button type="button" className="btn small ghost" disabled={picBusy} onClick={async () => {
             setPicBusy(true);
@@ -298,37 +346,40 @@ function EditProfile({ p, onDone, onPreview, onPic }: { p: PublicProfile; onDone
         <span>Profile color <span className="muted">· {colorById(color).name}</span></span>
         <div className="reward-picker" role="radiogroup" aria-label="Profile color">
           {PROFILE_COLORS.map((c) => {
-            const open = isUnlocked(c, earned, level);
+            const open = isUnlocked(c, earned, level, ownedColors);
             const t = tint(c.id, true);
             return (
-              <button key={c.id} type="button" role="radio" aria-checked={color === c.id} aria-disabled={!open}
-                className={`swatch ${t.className} ${color === c.id ? 'on' : ''} ${open ? '' : 'locked'}`} style={t.style}
-                title={open ? c.name : unlockText(c)} aria-label={open ? c.name : `${c.name}, locked. ${unlockText(c)}`}
-                onClick={() => { if (open) { setColor(c.id); setHint(null); } else setHint({ kind: 'color', text: unlockText(c) }); }}>
+              <button key={c.id} type="button" role="radio" aria-checked={color === c.id}
+                className={`swatch ${t.className} ${color === c.id ? 'on' : ''} ${open ? '' : 'locked'} ${trying?.r === c ? 'trying' : ''}`} style={t.style}
+                title={open ? c.name : unlockText(c)} aria-label={open ? c.name : `${c.name}, locked. ${unlockText(c)}${c.price ? ` Or buy it for ${fmtStars(c.price)} Stars.` : ''}`}
+                onClick={() => { if (open) { setColor(c.id); setHint(null); } else setHint({ kind: 'color', r: c }); }}>
                 {!open && <LockIcon />}
               </button>
             );
           })}
         </div>
-        {hint?.kind === 'color' && <span className="reward-hint small"><Icon name="lock" /> {hint.text}</span>}
+        {hint?.kind === 'color' && <RewardHint r={hint.r} kind="color" stars={stars} bought={!!hint.bought} onBought={() => { setColor(hint.r.id); setHint({ ...hint, bought: true }); }}
+          preview={<Avatar name={displayName || p.displayName} color={hint.r.id} frame={frame} pic={p.pic} size="big" force />} />}
       </div>
       <div className="field">
         <span>Avatar frame <span className="muted">· {frameById(frame).name}</span></span>
         <div className="reward-picker" role="radiogroup" aria-label="Avatar frame">
           {AVATAR_FRAMES.map((f) => {
-            const open = isUnlocked(f, earned, level);
+            const open = isUnlocked(f, earned, level, ownedFrames);
             return (
-              <button key={f.id} type="button" role="radio" aria-checked={frame === f.id} aria-disabled={!open}
-                className={`frame-opt ${frame === f.id ? 'on' : ''} ${open ? '' : 'locked'}`}
-                title={open ? f.name : unlockText(f)} aria-label={open ? f.name : `${f.name}, locked. ${unlockText(f)}`}
-                onClick={() => { if (open) { setFrame(f.id); setHint(null); } else setHint({ kind: 'frame', text: unlockText(f) }); }}>
+              <button key={f.id} type="button" role="radio" aria-checked={frame === f.id}
+                className={`frame-opt ${frame === f.id ? 'on' : ''} ${open ? '' : 'locked'} ${trying?.r === f ? 'trying' : ''}`}
+                title={open ? f.name : unlockText(f)} aria-label={open ? f.name : `${f.name}, locked. ${unlockText(f)}${f.price ? ` Or buy it for ${fmtStars(f.price)} Stars.` : ''}`}
+                onClick={() => { if (open) { setFrame(f.id); setHint(null); } else setHint({ kind: 'frame', r: f }); }}>
                 <Avatar name={displayName || p.displayName} color={color} frame={f.id} force />
                 {!open && <LockIcon />}
               </button>
             );
           })}
         </div>
-        {hint?.kind === 'frame' ? <span className="reward-hint small"><Icon name="lock" /> {hint.text}</span> : <span className="muted small">Earn badges and level up to unlock more colors and frames.</span>}
+        {hint?.kind === 'frame' ? <RewardHint r={hint.r} kind="frame" stars={stars} bought={!!hint.bought} onBought={() => { setFrame(hint.r.id); setHint({ ...hint, bought: true }); }}
+          preview={<Avatar name={displayName || p.displayName} color={color} frame={hint.r.id} pic={p.pic} size="big" force />} />
+          : <div className="muted small">Earn badges and level up to unlock more, or buy them with Stars (you have <Stars n={stars} />). Tap a locked one to see.</div>}
       </div>
       <div className="field">
         <span>Title <span className="muted">· shown with your name on your profile and in games</span></span>

@@ -1,11 +1,11 @@
 import { TOPIC_BY_ID } from '../../shared/topics';
 import { useState } from 'react';
 import { BoostChip } from './BoostChip';
-import type { BotSkill, PublicState } from '../../shared/types';
+import type { BotSkill, PublicPlayer, PublicState } from '../../shared/types';
 import { BOT_SKILLS } from '../../shared/types';
 import { InviteQR, inviteUrl, shareInvite } from './Invite';
-import { act, roles, toast } from './util';
-import { TitleTag, Verified } from './Account';
+import { act, colorFor, roles, toast } from './util';
+import { Avatar, TitleTag, Verified } from './Account';
 import { partyOn } from './SettingsPanel';
 import { Icon } from './Icon';
 import { Info } from './Info';
@@ -49,6 +49,7 @@ export function Lobby({ s, fresh, onRename, onSettings, onBigInvite, onBigScreen
             </div>
           </div>
         </div>
+        {set.mode !== 'teams' && <WhoIsHere s={s} />}
       </section>
 
       <section className="lobby-step">
@@ -87,7 +88,7 @@ export function Lobby({ s, fresh, onRename, onSettings, onBigInvite, onBigScreen
                       const p = s.players.find((x) => x.id === id);
                       return (
                         <li key={id} className={`${p?.online ? '' : 'offline'} ${r.isController ? 'gm-row' : ''}`}>
-                          <span className="gm-name">{p?.name}<Verified username={p?.username} admin={p?.admin} level={p?.level} /><TitleTag title={p?.title} />{t.captainId === id && <span className="badge">captain<Info term="captain" /></span>}</span>
+                          <span className="gm-name">{p && <PlayerAvatar s={s} p={p} />}{p?.name}<Verified username={p?.username} admin={p?.admin} level={p?.level} /><TitleTag title={p?.title} />{t.captainId === id && <span className="badge">captain<Info term="captain" /></span>}</span>
                           {r.isController && <PlayerControls s={s} playerId={id} teamId={t.id} captain={t.captainId === id} />}
                         </li>
                       );
@@ -139,6 +140,36 @@ export function Lobby({ s, fresh, onRename, onSettings, onBigInvite, onBigScreen
   );
 }
 
+/** A player's avatar in this room: their profile look, or their room color when they have none. */
+function PlayerAvatar({ s, p }: { s: PublicState; p: PublicPlayer }) {
+  return <Avatar name={p.name} color={p.color} frame={p.frame} pic={p.pic} hue={colorFor(p.id, s.players.map((x) => x.id))} className="room-avatar" />;
+}
+
+/** Everyone in the room so far, with their avatars (teams mode lists people under their teams instead). */
+function WhoIsHere({ s }: { s: PublicState }) {
+  const people = s.players.filter((p) => p.online || p.bot);
+  return (
+    <div className="who-here">
+      <h4>In the room <span className="muted small">· {people.length}</span></h4>
+      <ul>
+        {people.map((p) => (
+          <li key={p.id} className={p.id === s.you ? 'me' : ''}>
+            <PlayerAvatar s={s} p={p} />
+            <span className="who-name">
+              {p.name}{p.id === s.you && <span className="muted small"> (you)</span>}
+              <Verified username={p.username} admin={p.admin} level={p.level} /><TitleTag title={p.title} />
+              {p.id === s.hostId && <span className="badge">host</span>}
+              {p.id === s.readerId && <span className="badge">reader</span>}
+              {p.bot && <span className="badge">bot</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {people.length === 1 && <p className="muted small">Just you so far. Share the link{roles(s).isController ? ', or add computer players below' : ''}.</p>}
+    </div>
+  );
+}
+
 /** Who you are in this room, and what that lets you do. */
 function RoleChip({ s }: { s: PublicState }) {
   const r = roles(s);
@@ -180,7 +211,7 @@ function Unassigned({ s }: { s: PublicState }) {
       <ul>
         {loose.map((p) => (
           <li key={p.id} className={`${p.online ? '' : 'offline'} ${r.isController ? 'gm-row' : ''}`}>
-            <span className="gm-name">{p.name}<Verified username={p.username} admin={p.admin} level={p.level} /><TitleTag title={p.title} /></span>
+            <span className="gm-name"><PlayerAvatar s={s} p={p} />{p.name}<Verified username={p.username} admin={p.admin} level={p.level} /><TitleTag title={p.title} /></span>
             {r.isController && <PlayerControls s={s} playerId={p.id} teamId={null} />}
           </li>
         ))}

@@ -8,9 +8,9 @@ import {
 } from '../../shared/accounts';
 import {
   AVATAR_FRAMES, BADGES, BADGE_BY_ID, PROFILE_COLORS, VISIBILITIES, badgesFor, cleanGrantedTitles, titleName, titleOptions, cleanPinned, colorById, earnedIds, frameById, isColor, isFrame, isUnlocked,
-  lookFor, rewardLevel, unlockHint, type Reward, type Visibility,
+  DEFAULT_COLOR, DEFAULT_FRAME, lookFor, ownedKey, ownedOf, rewardLevel, unlockHint, type Reward, type RewardKind, type Visibility,
 } from '../../shared/profile';
-import { MAX_LEVEL, levelFor, unlockedBetween, xpAtLevel, xpForGame, type LevelInfo } from '../../shared/levels';
+import { MAX_LEVEL, levelFor, starsForXp, unlockedBetween, xpAtLevel, xpForGame, type LevelInfo } from '../../shared/levels';
 import { cleanPresets } from '../../shared/presets';
 import type { Mailer } from './mailer';
 import type { AccountStore, FriendLink, GameTotal, User, UserPatch } from './store';
@@ -33,12 +33,20 @@ const LINKS_PER_HOUR = 3;
 const levelOf = (u: User) => rewardLevel(u);
 /** The most XP an admin can give at once, or set as a total. */
 const XP_ADMIN_MAX = 10_000_000;
+/** The most Stars an admin can give or set at once. */
+const STARS_ADMIN_MAX = 1_000_000;
 
 /** Who a socket is logged in as, with their level and picture for the rooms they join. */
-export interface SocketAccount { id: string; username: string; admin: boolean; title?: string; level?: number; pic?: string }
+export interface SocketAccount { id: string; username: string; admin: boolean; title?: string; level?: number; pic?: string; color?: string; frame?: string }
+
+/** The avatar look that rides along into rooms: only what differs from the defaults. */
+function roomLook(u: User): { color?: string; frame?: string; pic?: string } {
+  const { color, frame, pic } = lookFor(u);
+  return { ...(color !== DEFAULT_COLOR ? { color } : {}), ...(frame !== DEFAULT_FRAME ? { frame } : {}), ...(pic ? { pic } : {}) };
+}
 
 /** XP one account got from a finished game. */
-export interface XpGain { accountId: string; gained: number; before: LevelInfo; after: LevelInfo; unlocked: string[]; boost?: number }
+export interface XpGain { accountId: string; gained: number; before: LevelInfo; after: LevelInfo; unlocked: string[]; boost?: number; stars?: { gained: number; total: number } }
 
 const LEVEL_REWARDS = [
   ...PROFILE_COLORS.map((r) => ({ ...r, kind: 'color' })),
@@ -140,7 +148,8 @@ const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt
 
 export function toMe(u: User): Me {
   return { id: u.id, username: u.username, displayName: u.displayName, bio: u.bio, createdAt: u.createdAt, admin: isAdmin(u), ...(isAdmin(u) ? { adminLocked } : {}), settings: u.settings,
-    visibility: u.visibility ?? 'public', pinned: cleanPinned(u.pinned), ...lookFor(u), email: u.email, emailVerified: !!u.email && !!u.emailVerified, usernameChangedAt: u.usernameChangedAt ?? null, title: u.title ?? null, presets: u.presets ?? [] };
+    visibility: u.visibility ?? 'public', pinned: cleanPinned(u.pinned), ...lookFor(u), email: u.email, emailVerified: !!u.email && !!u.emailVerified, usernameChangedAt: u.usernameChangedAt ?? null, title: u.title ?? null, presets: u.presets ?? [],
+    stars: u.stars ?? starsForXp(u.xp ?? 0), owned: u.owned ?? [] };
 }
 
 /** Tiny in-memory limiter for login/signup attempts, per IP. */
@@ -249,6 +258,7 @@ export class Accounts {
     if (color !== (u.color ?? color) || frame !== (u.frame ?? frame)) Object.assign(patch, { color, frame });
     if (u.title && !titleName(u.title, u.titles, earned, levelOf(after))) patch.title = null;
     if (Object.keys(patch).length) await this.store.updateUser(u.id, patch);
+    if ('color' in patch) this.onLook?.(u.id, roomLook({ ...after, ...patch }));
   }
 
   /** An account's id and exact username, for admin tools that name someone. */
@@ -265,7 +275,7 @@ export class Accounts {
     return (await this.store.searchUsers(q, 25)).map((u) => ({
       id: u.id, username: u.username, displayName: u.displayName, createdAt: u.createdAt, admin: isAdmin(u),
       email: !!u.email, emailVerified: !!u.email && !!u.emailVerified, usernameChangedAt: u.usernameChangedAt ?? null,
-      xp: u.xp ?? null, level: u.xp != null ? levelFor(u.xp).level : null,
+      xp: u.xp ?? null, level: u.xp != null ? levelFor(u.xp).level : null, stars: u.stars ?? starsForXp(u.xp ?? 0),
     }));
   }
 
@@ -300,8 +310,12 @@ export class Accounts {
   boostFor?: (accountId: string) => number;
   /** Called after an admin changes someone's XP, so their open screens and rooms show the new level. */
   onLevel?: (accountId: string, level: number) => void;
+  /** Called after an admin changes someone's Stars, so their open screens show the new balance. */
+  onStars?: (accountId: string, stars: number) => void;
   /** Called after a username change, so other stores (leaderboards, live rooms) can follow. Never throws to the caller. */
   onRename?: (accountId: string, from: string, to: string) => Promise<void>;
+  /** Called after an account's profile color, frame or picture changed, so open sockets and room seats show the new look. */
+  onLook?: (accountId: string, look: { color?: string; frame?: string; pic?: string }) => void;
   /** Extra profile sections from elsewhere (the daily challenge, survival), added when a profile is shown. */
   profileExtras?: (user: { id: string }) => Promise<Partial<PublicProfile>>;
   /** Finds the daily challenge a solo game saved before games carried `daily` belongs to (its number), if any. */
@@ -342,6 +356,13 @@ export class Accounts {
     return u.xp;
   }
 
+  /** An account's Stars. The first time, it starts with what its XP so far would have earned. */
+  async starsOf(u: User): Promise<number> {
+    if (u.stars != null) return u.stars;
+    u.stars = await this.store.initStars(u.id, starsForXp(await this.xpOf(u)));
+    return u.stars;
+  }
+
   /** The account a request's session cookie belongs to. */
   private async userFrom(cookieHeader: string | undefined): Promise<User | null> {
     if (!this.ready) return null;
@@ -369,10 +390,10 @@ export class Accounts {
   socketMiddleware = (socket: Socket, next: (err?: Error) => void) => {
     this.userFrom(socket.request.headers.cookie).then((u) => {
       if (!u) return next();
-      // The equipped title, level and picture ride along into rooms (a reconnect picks up new ones).
+      // The equipped title, level and avatar look ride along into rooms (`onLook` carries later changes to the look).
       this.titleOf(u).catch(() => null).then((title) => {
-        const { level, pic } = lookFor(u);
-        this.sockets.set(socket, { id: u.id, username: u.username, admin: isAdmin(u), ...(title ? { title } : {}), ...(level ? { level } : {}), ...(pic ? { pic } : {}) });
+        const { level } = lookFor(u);
+        this.sockets.set(socket, { id: u.id, username: u.username, admin: isAdmin(u), ...(title ? { title } : {}), ...(level ? { level } : {}), ...roomLook(u) });
         next();
       });
     }, () => next());
@@ -402,15 +423,32 @@ export class Accounts {
     for (const [accountId, n] of gained) {
       try {
         let total = await this.store.addXp(accountId, n);
+        let u: User | null = null;
         if (total == null) {
           // Not worked out yet: the sum over saved games already includes this one.
-          const u = await this.store.userById(accountId);
+          u = await this.store.userById(accountId);
           if (!u) continue;
           total = await this.xpOf(u);
         }
         const before = levelFor(total - n), after = levelFor(total);
         const boost = Math.max(1, ...entries.filter((e) => e.accountId === accountId).map((e) => e.game.xpBoost ?? 1));
-        out.push({ accountId, gained: n, before, after, unlocked: unlockedBetween(before.level, after.level, LEVEL_REWARDS), ...(boost > 1 ? { boost } : {}) });
+        // Stars: what the new XP total earns over the old one (1 per 5 XP, plus a bonus for each level-up).
+        const starGain = starsForXp(total) - starsForXp(total - n);
+        let stars: number | null = null;
+        try {
+          stars = await this.store.addStars(accountId, starGain);
+          if (stars == null) {
+            // Not set yet: starting from the XP total already counts this game.
+            u ??= await this.store.userById(accountId);
+            if (u) stars = await this.starsOf({ ...u, xp: total });
+          }
+        } catch (e) {
+          console.error('Could not add Stars:', e);
+        }
+        out.push({
+          accountId, gained: n, before, after, unlocked: unlockedBetween(before.level, after.level, LEVEL_REWARDS), ...(boost > 1 ? { boost } : {}),
+          ...(stars != null ? { stars: { gained: starGain, total: stars } } : {}),
+        });
       } catch (e) {
         console.error('Could not add XP:', e);
       }
@@ -561,7 +599,7 @@ export class Accounts {
 
     r.get('/me', wrap(async (req, res) => {
       const u = await this.userFrom(req.headers.cookie);
-      if (u) await this.xpOf(u);
+      if (u) await this.starsOf(u);
       // `email` tells the app whether to offer Forgot password and confirmation links at all.
       res.json({ user: u ? toMe(u) : null, email: this.emailReady(req) });
     }));
@@ -599,6 +637,7 @@ export class Accounts {
       }
       const at = Date.now();
       await this.store.setAvatar(u.id, body, at);
+      this.onLook?.(u.id, roomLook({ ...u, avatarAt: at }));
       res.json({ user: toMe({ ...u, avatarAt: at }) });
     }));
 
@@ -606,6 +645,7 @@ export class Accounts {
       const u = await this.userFrom(req.headers.cookie);
       if (!u) return res.status(401).json({ error: 'Log in first.' });
       await this.store.setAvatar(u.id, null, Date.now());
+      this.onLook?.(u.id, roomLook({ ...u, avatarAt: null }));
       res.json({ user: toMe({ ...u, avatarAt: null }) });
     }));
 
@@ -641,7 +681,7 @@ export class Accounts {
       const password = String(req.body?.password ?? '');
       const u = !username ? null : username.includes('@') ? await this.store.userByEmail(username) : await this.store.userByName(username);
       if (!u || !(await verifyPassword(password, u.passwordHash))) return res.status(401).json({ error: 'Wrong username or password.' });
-      await this.xpOf(u);
+      await this.starsOf(u);
       await this.startSession(req, res, u.id);
       res.json({ user: toMe(u) });
     }));
@@ -686,14 +726,14 @@ export class Accounts {
       if ('presets' in b) patch.presets = cleanPresets(b.presets);
       if ('color' in b && !isColor(b.color)) return res.status(400).json({ error: 'Pick a profile color.' });
       if ('frame' in b && !isFrame(b.frame)) return res.status(400).json({ error: 'Pick an avatar frame.' });
-      const wanted: Reward[] = [];
-      if ('color' in b) { patch.color = b.color; wanted.push(colorById(b.color)); }
-      if ('frame' in b) { patch.frame = b.frame; wanted.push(frameById(b.frame)); }
-      if (wanted.some((r) => r.badge || r.level)) {
+      const wanted: { r: Reward; kind: RewardKind }[] = [];
+      if ('color' in b) { patch.color = b.color; wanted.push({ r: colorById(b.color), kind: 'color' }); }
+      if ('frame' in b) { patch.frame = b.frame; wanted.push({ r: frameById(b.frame), kind: 'frame' }); }
+      if (wanted.some(({ r }) => r.badge || r.level)) {
         await this.xpOf(u);
         const earned = await this.earnedBadges(u);
-        const locked = wanted.find((r) => !isUnlocked(r, earned, rewardLevel(u)));
-        if (locked) return res.status(403).json({ error: `${unlockHint(locked)} to unlock ${locked.name}.` });
+        const locked = wanted.find(({ r, kind }) => !isUnlocked(r, earned, rewardLevel(u), ownedOf(u.owned, kind)))?.r;
+        if (locked) return res.status(403).json({ error: `${unlockHint(locked)}${locked.price ? ' or buy it with Stars' : ''} to unlock ${locked.name}.` });
       }
       if ('title' in b) {
         const key = b.title ? String(b.title) : null;
@@ -703,8 +743,32 @@ export class Accounts {
         patch.title = key;
       }
       await this.store.updateUser(u.id, patch);
+      if ('color' in patch || 'frame' in patch) this.onLook?.(u.id, roomLook({ ...u, ...patch }));
       if (patch.email) this.confirmLater({ ...u, ...patch }, req);
       res.json({ user: toMe({ ...u, ...patch }) });
+    }));
+
+    // ---------- the Stars shop ----------
+
+    /** Buy a profile color or avatar frame with Stars: { kind: 'color' | 'frame', id }. It isn't put on: the picker does that. */
+    r.post('/me/buy', wrap(async (req, res) => {
+      const u = await this.userFrom(req.headers.cookie);
+      if (!u) return res.status(401).json({ error: 'Log in first.' });
+      if (limited(req, res)) return;
+      const kind = req.body?.kind, id = req.body?.id;
+      if (kind !== 'color' && kind !== 'frame') return res.status(400).json({ error: 'Pick a color or a frame.' });
+      if (kind === 'color' ? !isColor(id) : !isFrame(id)) return res.status(400).json({ error: 'There’s nothing like that in the shop.' });
+      const item: Reward = kind === 'color' ? colorById(id) : frameById(id);
+      if (!item.price) return res.status(400).json({ error: `${item.name} can’t be bought. ${unlockHint(item)} to unlock it.` });
+      await this.xpOf(u);
+      if (isUnlocked(item, await this.earnedBadges(u), rewardLevel(u), ownedOf(u.owned, kind))) return res.status(409).json({ error: `You already have ${item.name}.` });
+      const have = await this.starsOf(u);
+      if (have < item.price) return res.status(402).json({ error: `${item.name} costs ${item.price.toLocaleString('en-US')} Stars. You have ${have.toLocaleString('en-US')}.` });
+      const key = ownedKey(kind, item.id);
+      const stars = await this.store.buyItem(u.id, key, item.price);
+      if (stars == null) return res.status(409).json({ error: 'That didn’t go through. Reload and try again.' });
+      console.log(`@${u.username} bought ${key} for ${item.price} Stars`);
+      res.json({ user: toMe({ ...u, stars, owned: [...(u.owned ?? []), key] }) });
     }));
 
     // ---------- account settings: username, password ----------
@@ -928,6 +992,31 @@ export class Accounts {
       res.json({ ok: true, levelInfo: after });
     }));
 
+    /** Give or take Stars ({ add }, negative takes them), or set the balance ({ set }). Admins included, yourself too. */
+    r.post('/admin/users/:username/stars', wrap(async (req, res) => {
+      const me = await this.userFrom(req.headers.cookie);
+      if (!me || !isAdmin(me)) return res.status(403).json({ error: 'Admins only.' });
+      const u = await this.store.userByName(String(req.params.username));
+      if (!u) return res.status(404).json({ error: 'No player with that username.' });
+      const b = req.body ?? {};
+      const have = await this.starsOf(u);
+      let stars: number;
+      if ('add' in b) {
+        const add = Math.trunc(Number(b.add));
+        if (!Number.isFinite(add) || add === 0 || Math.abs(add) > STARS_ADMIN_MAX) return res.status(400).json({ error: `Pick an amount between 1 and ${STARS_ADMIN_MAX.toLocaleString('en-US')}.` });
+        stars = Math.min(STARS_ADMIN_MAX * 10, Math.max(0, have + add));
+      } else if ('set' in b) {
+        stars = Math.trunc(Number(b.set));
+        if (!(stars >= 0 && stars <= STARS_ADMIN_MAX)) return res.status(400).json({ error: `Pick a number from 0 to ${STARS_ADMIN_MAX.toLocaleString('en-US')}.` });
+      } else {
+        return res.status(400).json({ error: 'Say how to change the Stars.' });
+      }
+      await this.store.setStars(u.id, stars);
+      this.onStars?.(u.id, stars);
+      console.log(`Admin @${me.username} set @${u.username} to ${stars} Stars (was ${have})`);
+      res.json({ ok: true, stars });
+    }));
+
     /** Give or take back titles (special ones like Developer or VIP, or custom text). Admins included, yourself too: titles are cosmetic. */
     r.post('/admin/users/:username/titles', wrap(async (req, res) => {
       const me = await this.userFrom(req.headers.cookie);
@@ -960,6 +1049,7 @@ export class Accounts {
       const u = await target(req, res);
       if (!u) return;
       await this.store.setAvatar(u.id, null, Date.now());
+      this.onLook?.(u.id, roomLook({ ...u, avatarAt: null }));
       console.log(`Admin removed the profile picture of @${u.username}`);
       res.json({ ok: true });
     }));
