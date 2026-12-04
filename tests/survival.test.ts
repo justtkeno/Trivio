@@ -170,6 +170,19 @@ describe('survival room', () => {
     expect(off.s.tossup?.q.id.startsWith('sample-')).toBe(false); // the built-in catalog, not the old sample packet
   });
 
+  it('keeps the built-in questions at the run\'s level while there are any left', async () => {
+    let n = 1;
+    const down: QuestionProvider = { nextTossup: async () => { throw new Error('offline'); }, nextBonus: async () => null };
+    const provider = new SurvivalProvider(down, () => n);
+    const seen = new Set<string>();
+    for (const at of [1, 5, 15, 30, 60]) {
+      n = at;
+      const q = await provider.nextTossup({ categories: [], subcategories: [], difficulties: [] }, seen);
+      expect(survivalDifficulties(at)).toContain(q!.difficulty);
+      seen.add(q!.id);
+    }
+  });
+
   it('comes back from a restart paused, with its lives and questions', async () => {
     const { room, me } = startRun();
     await buzzAt(room, me, 3, 'nope');

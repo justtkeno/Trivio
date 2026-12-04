@@ -144,7 +144,7 @@ Every ruling appears in the **Rulings** tab. Any player can protest one, and the
 
 - **QBReader** (default): random questions from https://www.qbreader.org/api-docs with category, subcategory, difficulty (1 = middle school … 10 = open) and year filters. Category names live in `src/shared/types.ts` (`CATEGORIES`). Edit them there if QBReader renames one.
 - **Topics**: Settings → **Topics** picks standalone categories, mixed with each other and with any categories you pick: 🎮 Video Games, 🎬 Movies, 🎵 Music, 📺 TV, 🏅 Sports, 🪐 Space, ➗ Math, 💻 Computers & Tech, 🎭 Broadway & Musicals, 💰 Money & Economics, 🧠 Psychology, 🐉 Myths & Legends (all from QBReader, plus built-in questions), and 🍕 Food & Drink, 🐾 Animals, 🦸 Superheroes & Comics, 😂 Internet & Memes, ⛏️ Minecraft (built-in questions only). The question card shows which topic each question came from, and party-mode votes can pick between your topics. Uploaded packets can tag questions with `"topics": ["food"]`. Turn off **Use topics** at the top of the tab (Room settings or Practice settings) for only the usual quiz bowl categories: picked topics are skipped (and come back when it's switched on again) and the built-in questions written for the fun topics (Food & Drink, Animals, Superheroes & Comics, Internet & Memes, Minecraft) never come up.
-- **Sample packet**: 12 original tossups and 6 bonuses built in, so the app works offline.
+- **Built-in questions**: about 690 original tossups and 135 bonuses, with every category at every difficulty from Middle School to Open (most are regular high school), so the app works offline. The difficulty filter works on them too.
 - **Upload**: a JSON file like `examples/sample-packet.json`:
 
   ```json

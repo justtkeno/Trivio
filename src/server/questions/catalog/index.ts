@@ -8,6 +8,13 @@ import * as tAnimals from './topics-animals';
 import * as tHeroes from './topics-superheroes';
 import * as tMemes from './topics-memes';
 import * as tMinecraft from './topics-minecraft';
+import * as lvLit from './levels-lit-myth-phil';
+import * as lvHist from './levels-history-geo-events';
+import * as lvSci from './levels-science-other-social';
+import * as lvArts from './levels-arts-religion-pop';
+
+/** Graded questions: every category at every difficulty, 1 (Middle School) to 10 (Open). */
+const LEVEL_FILES = [lvLit, lvHist, lvSci, lvArts];
 
 const TOPIC_FILES = [tFood, tAnimals, tHeroes, tMemes, tMinecraft];
 /** Lightning prompts written for the topics (lightning.ts adds them to the lightning round). */
@@ -27,5 +34,5 @@ export const TOPIC_TAGS: Record<string, string[]> = {
 };
 const tag = <T extends Tossup | Bonus>(q: T): T => (TOPIC_TAGS[q.id] ? { ...q, topics: [...(q.topics ?? []), ...TOPIC_TAGS[q.id]] } : q);
 
-export const CATALOG_TOSSUPS = [...lit.TOSSUPS, ...history.TOSSUPS, ...science.TOSSUPS, ...arts.TOSSUPS, ...topics.TOSSUPS, ...TOPIC_FILES.flatMap((f) => f.TOSSUPS)].map(tag);
-export const CATALOG_BONUSES = [...lit.BONUSES, ...history.BONUSES, ...science.BONUSES, ...arts.BONUSES, ...topics.BONUSES, ...TOPIC_FILES.flatMap((f) => f.BONUSES)].map(tag);
+export const CATALOG_TOSSUPS = [...lit.TOSSUPS, ...history.TOSSUPS, ...science.TOSSUPS, ...arts.TOSSUPS, ...topics.TOSSUPS, ...TOPIC_FILES.flatMap((f) => f.TOSSUPS), ...LEVEL_FILES.flatMap((f) => f.TOSSUPS)].map(tag);
+export const CATALOG_BONUSES = [...lit.BONUSES, ...history.BONUSES, ...science.BONUSES, ...arts.BONUSES, ...topics.BONUSES, ...TOPIC_FILES.flatMap((f) => f.BONUSES), ...LEVEL_FILES.flatMap((f) => f.BONUSES)].map(tag);

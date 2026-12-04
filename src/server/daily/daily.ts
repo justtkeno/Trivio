@@ -98,10 +98,18 @@ export class Daily {
       }
     }
     if (out.length < DAILY_SIZE) {
-      for (const t of seededShuffle([...SAMPLE_TOSSUPS, ...CATALOG_TOSSUPS], day)) {
-        if (out.length >= DAILY_SIZE) break;
-        if (!seen.has(t.id)) { seen.add(t.id); out.push(t); }
+      // Built-in questions, keeping to the plan's categories and levels where it can.
+      const pool = seededShuffle([...SAMPLE_TOSSUPS, ...CATALOG_TOSSUPS], day);
+      const level = (t: Tossup) => DIFFICULTIES.includes(t.difficulty ?? 3);
+      const take = (ok: (t: Tossup) => boolean) => {
+        const t = pool.find((q) => !seen.has(q.id) && ok(q));
+        if (t) { seen.add(t.id); out.push(t); }
+        return !!t;
+      };
+      for (const category of CATEGORY_PLAN.slice(out.length)) {
+        if (!take((t) => t.category === category && level(t)) && !take(level)) take(() => true);
       }
+      while (out.length < DAILY_SIZE && take(() => true)) { /* keep filling */ }
     }
     return out;
   }

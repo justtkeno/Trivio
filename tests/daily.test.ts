@@ -46,6 +46,9 @@ describe('daily set', () => {
     const two = await new Daily(new FileDailyStore(null), downProvider).set('2026-11-19');
     expect(one).toHaveLength(DAILY_SIZE);
     expect(two.map((t) => t.id)).toEqual(one.map((t) => t.id));
+    // The built-in questions follow the day's category plan at easy and regular high school level.
+    expect(one.map((t) => t.category)).toEqual(['Literature', 'History', 'Science', 'Fine Arts', 'Geography', 'Religion', 'Mythology', 'Social Science', 'Philosophy', 'Science']);
+    for (const t of one) expect([2, 3]).toContain(t.difficulty ?? 3);
   });
 });
 
