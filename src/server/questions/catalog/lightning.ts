@@ -1,5 +1,6 @@
 import type { Tossup } from '../types';
 import { TOPIC_LIGHTNING } from './index';
+import { MORE_LIGHTNING } from './lightning-more';
 
 const SET = 'Trivio Lightning';
 
@@ -323,6 +324,13 @@ const TOPIC_TAGS: Record<string, string[]> = {
   'lt-oth-7': ['tech'],
   'lt-soc-2': ['economics'], 'lt-soc-4': ['economics'], 'lt-soc-5': ['economics'], 'lt-soc-8': ['economics'],
   'lt-soc-1': ['psychology'], 'lt-soc-3': ['psychology'], 'lt-soc-6': ['psychology'], 'lt-soc-7': ['psychology'], 'lt-soc-9': ['psychology'],
+  // lightning-more.ts
+  'lt-sci-40': ['space'], 'lt-sci-41': ['space'], 'lt-sci-42': ['space'], 'lt-sci-50': ['space'],
+  'lt-oth-13': ['math'], 'lt-oth-14': ['math'], 'lt-oth-15': ['math'], 'lt-oth-16': ['math'], 'lt-oth-17': ['math'], 'lt-oth-20': ['math'],
+  'lt-oth-21': ['math'], 'lt-oth-24': ['math'], 'lt-oth-25': ['math'], 'lt-oth-27': ['math'], 'lt-oth-29': ['math'],
+  'lt-oth-22': ['tech'], 'lt-oth-28': ['tech'],
+  'lt-soc-11': ['economics'], 'lt-soc-14': ['economics'], 'lt-soc-17': ['economics'], 'lt-soc-19': ['economics'], 'lt-soc-20': ['economics'],
+  'lt-soc-15': ['psychology'], 'lt-soc-16': ['psychology'], 'lt-soc-18': ['psychology'],
 };
 
-export const LIGHTNING: Tossup[] = [...ALL, ...TOPIC_LIGHTNING].map((q) => (TOPIC_TAGS[q.id] ? { ...q, topics: [...(q.topics ?? []), ...TOPIC_TAGS[q.id]] } : q));
+export const LIGHTNING: Tossup[] = [...ALL, ...MORE_LIGHTNING, ...TOPIC_LIGHTNING].map((q) => (TOPIC_TAGS[q.id] ? { ...q, topics: [...(q.topics ?? []), ...TOPIC_TAGS[q.id]] } : q));
