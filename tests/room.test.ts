@@ -33,8 +33,9 @@ async function readTo(room: Room, count: number) {
 async function setup(players = ['Ann', 'Bob'], mode: 'ffa' | 'teams' = 'ffa') {
   const room = new Room('TEST', io, { qbreader: fakeProvider() });
   const ids = players.map((n) => room.join(n).playerId);
-  if (mode === 'teams') room.updateSettings(ids[0], { mode: 'teams' });
-  room.updateSettings(ids[0], { wpm: 600 });
+  if (mode === 'teams') room.updateSettings(ids[0], { mode: 'teams', bonuses: true });
+  // Standard quiz bowl scoring (a new room has powers and negs off).
+  room.updateSettings(ids[0], { wpm: 600, powers: true, negs: true });
   room.start(ids[0]);
   await flush();
   return { room, ids };
@@ -312,6 +313,7 @@ describe('reader seat', () => {
   it('hides text from players, shows it to the reader, and lets the reader rule', async () => {
     const room = new Room('TEST', io, { qbreader: fakeProvider() });
     const host = room.join('Host').playerId;
+    room.updateSettings(host, { powers: true });
     const reader = room.join('Reader').playerId;
     room.setReader(reader, reader);
     room.start(reader);
@@ -513,7 +515,7 @@ describe('changing settings mid-match', () => {
   it('lists several changes in one chat note and stays quiet in the lobby', async () => {
     const room = new Room('TEST', io, { qbreader: fakeProvider() });
     const host = room.join('Ann').playerId;
-    room.updateSettings(host, { answerSeconds: 10 });
+    room.updateSettings(host, { answerSeconds: 10, negs: true });
     expect(room.s.chat.filter((m) => m.system && m.text.includes('changed'))).toHaveLength(0);
     room.start(host);
     await flush();

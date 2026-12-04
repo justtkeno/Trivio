@@ -224,6 +224,8 @@ html.ios-app { --safe-top: calc(env(safe-area-inset-top, 0px) + 10px); }
 .qtext.prompter { font-size: 1.35rem; }
 .qtext .unread { color: var(--muted); opacity: .75; cursor: pointer; }
 .qtext .unread:hover { text-decoration: underline; color: var(--text); }
+.qtext .markable { cursor: pointer; }
+.qtext .markable:hover { text-decoration: underline; }
 .qtext .cursor { background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent-soft); border-radius: 3px; }
 .pmark { color: var(--power); font-weight: 700; margin-right: .25rem; font-family: var(--font); font-size: .85em; }
 .caret { display: inline-block; width: .5em; height: 1.05em; vertical-align: -0.15em; background: var(--accent); animation: blink 1s steps(1) infinite; border-radius: 2px; }
@@ -298,6 +300,8 @@ html.ios-app { --safe-top: calc(env(safe-area-inset-top, 0px) + 10px); }
 .reading-mode > p { flex-basis: 100%; margin: 0; }
 .reader-controls .reading-mode { flex-basis: 100%; font-size: .85rem; padding-top: .45rem; border-top: 1px solid var(--rule, var(--border)); }
 .reading-mode-note { margin: .25rem 0; }
+.reading-mode .seg button { padding: .35rem .75rem; }
+.own-pace-hint { flex-basis: 100%; }
 .tv-setup { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .8rem; padding-top: .5rem; border-top: 1px solid var(--rule, var(--border)); }
 .tv-setup p { margin: 0; flex: 1 1 260px; }
 .wpm { display: flex; align-items: center; gap: .5rem; font-size: .85rem; flex: 1; min-width: 180px; }

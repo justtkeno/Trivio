@@ -63,6 +63,7 @@ const SETTING_LABELS: [keyof Settings, string, string][] = [
   ['bonusPartValue', 'bonus part value', ''],
   ['showTextToPlayers', 'follow-along words for players', ''],
   ['bigScreenWords', 'words on the big screen', ''],
+  ['ownPace', 'reading at the reader’s own pace', ''],
   ['readerRules', 'reader rulings', ''],
   ['bounty', 'bounty tossups', ''],
 ];
@@ -389,7 +390,32 @@ export class Room {
     // The TV in the room follows its own switch: the question as it's read (never answers early), even while phones
     // only listen, or listen-only on the TV while phones follow along.
     if (viewer === SPECTATOR) return this.s.settings.bigScreenWords !== false;
-    return this.s.settings.showTextToPlayers;
+    return this.s.settings.showTextToPlayers && !this.ownPace();
+  }
+
+  /**
+   * The seated reader reads at their own pace: no cursor moves on its own, players only listen and may buzz at any
+   * point, and the reader presses Done reading at the end. Without a reader online the app reads as usual.
+   */
+  private ownPace() { return !!this.s.settings.ownPace && this.readerOnline(); }
+
+  /** The reader seat was given up for good: own pace goes with it, so the host can turn powers and negs back on. */
+  private endOwnPace() {
+    if (!this.s.settings.ownPace) return;
+    this.s.settings.ownPace = false;
+    this.resumeAutoRead();
+  }
+
+  /**
+   * The app reads on its own again (the reader left, or switched back to the moving cursor): restart the word timer if
+   * the question is being read and nothing else holds it.
+   */
+  private resumeAutoRead() {
+    const t = this.s.tossup;
+    if (!t || t.ended || this.s.phase !== 'reading' || t.paused || this.pending.length || this.s.buzz || this.ownPace()) return;
+    if (t.revealed >= t.words.length || this.timers.has('read') || this.timers.has('dead')) return;
+    this.clearTimer('readerWait');
+    this.setTimer('read', 500, () => this.readNext());
   }
 
   /** The first of the room's picked topics this question belongs to, for the chip on the card. */
@@ -687,6 +713,7 @@ export class Room {
       this.s.readerId = null;
       if (this.s.settings.mode === 'teams') this.autoAssign(old);
       this.system(`${admin.name} (Trivio creator) took ${old.name} out of the reader's seat.`);
+      this.endOwnPace();
       return this.broadcast();
     }
     const p = this.mustPlayer(target);
@@ -754,6 +781,7 @@ export class Room {
       this.s.readerId = null;
       if (this.s.buzz?.awaiting) this.applyTossupVerdict(this.s.buzz.awaiting.suggestion, this.s.buzz.awaiting.given);
       else if (this.s.bonus?.awaiting) this.applyBonusVerdict(this.s.bonus.awaiting.suggestion, this.s.bonus.awaiting.given);
+      this.endOwnPace();
     }
     // Their buzz was the only one waiting to be awarded: carry on reading.
     const t = this.s.tossup;
@@ -902,6 +930,7 @@ export class Room {
       this.system(`${p.name} lost connection. Their reader seat is held for ${TIMING.seatHoldMs / 60_000} minutes.`);
       if (this.s.buzz?.awaiting) this.applyTossupVerdict(this.s.buzz.awaiting.suggestion, this.s.buzz.awaiting.given);
       else if (this.s.bonus?.awaiting) this.applyBonusVerdict(this.s.bonus.awaiting.suggestion, this.s.bonus.awaiting.given);
+      this.resumeAutoRead();
     }
     // If everyone left during a buzz, let the timers resolve things; nothing else to do here.
     this.broadcast();
@@ -964,18 +993,32 @@ export class Room {
     const s = this.s.settings;
     const questionsKey = this.questionsKey();
     const before = { ...s };
-    // Where the words show while the reader reads (players' phones, the big screen) is the reader's call alone.
-    const readerKeys = ['showTextToPlayers', 'bigScreenWords'] as const;
-    const current = { showTextToPlayers: s.showTextToPlayers, bigScreenWords: s.bigScreenWords !== false };
-    if (by !== this.s.readerId && readerKeys.some((k) => typeof patch[k] === 'boolean' && patch[k] !== current[k])) {
-      if (Object.keys(patch).every((k) => (readerKeys as readonly string[]).includes(k))) fail('Only the reader chooses where the words show.');
+    // How the reader reads (own pace) and where the words show (players' phones, the big screen) is the reader's call
+    // alone. With nobody in the seat, the host may still turn own pace off.
+    const readerKeys = ['showTextToPlayers', 'bigScreenWords', 'ownPace'] as const;
+    const current = { showTextToPlayers: s.showTextToPlayers, bigScreenWords: s.bigScreenWords !== false, ownPace: !!s.ownPace };
+    const changing = (k: typeof readerKeys[number]) => typeof patch[k] === 'boolean' && patch[k] !== current[k];
+    const allowed = (k: typeof readerKeys[number]) => by === this.s.readerId || (k === 'ownPace' && patch.ownPace === false && !this.s.readerId);
+    if (readerKeys.some((k) => changing(k) && !allowed(k))) {
+      if (Object.keys(patch).every((k) => (readerKeys as readonly string[]).includes(k))) {
+        fail(changing('ownPace') && !allowed('ownPace') ? 'Only the reader chooses how the questions are read.' : 'Only the reader chooses where the words show.');
+      }
       patch = { ...patch };
-      for (const k of readerKeys) delete patch[k];
+      for (const k of readerKeys) if (!allowed(k)) delete patch[k];
     }
+    // Own pace and powers/negs don't mix: the server can't know which word the reader had reached. Turning own pace on
+    // turns them off; while it's on, they can't be turned on (refused alone, left out of a bigger change like a preset).
+    const ownPaceAfter = typeof patch.ownPace === 'boolean' ? patch.ownPace : !!s.ownPace;
+    if (ownPaceAfter && (patch.powers === true || patch.negs === true)) {
+      if (Object.keys(patch).every((k) => k === 'powers' || k === 'negs')) fail('Powers and negs stay off while the reader reads at their own pace.');
+      patch = { ...patch };
+      delete patch.powers;
+      delete patch.negs;
+    }
+    if (patch.ownPace === true) patch = { ...patch, powers: false, negs: false };
     if (patch.mode && patch.mode !== s.mode) {
       if (this.midGame()) fail('Change the mode between questions.');
       s.mode = patch.mode === 'teams' ? 'teams' : 'ffa';
-      s.bonuses = s.mode === 'teams';
       if (s.mode === 'teams') { this.ensureTeams(); for (const p of this.s.players) if (!p.teamId) this.autoAssign(p); }
     }
     if (patch.wpm !== undefined) s.wpm = clamp(patch.wpm, 80, 800, s.wpm);
@@ -983,7 +1026,7 @@ export class Room {
     if (patch.bonusSeconds !== undefined) s.bonusSeconds = clamp(patch.bonusSeconds, 5, 60, s.bonusSeconds);
     if (patch.deadSeconds !== undefined) s.deadSeconds = clamp(patch.deadSeconds, 1, 30, s.deadSeconds);
     if (patch.gameLength !== undefined) s.gameLength = clamp(patch.gameLength, 0, 500, s.gameLength);
-    for (const k of ['powers', 'negs', 'bonuses', 'showTextToPlayers', 'bigScreenWords', 'readerRules', 'topicVote', 'bounty'] as const) {
+    for (const k of ['powers', 'negs', 'bonuses', 'showTextToPlayers', 'bigScreenWords', 'ownPace', 'readerRules', 'topicVote', 'bounty'] as const) {
       if (typeof patch[k] === 'boolean') s[k] = patch[k]!;
     }
     if (!s.topicVote && this.s.vote) this.cancelVote();
@@ -1017,10 +1060,11 @@ export class Room {
     // Clocks already running pick up a new length right away.
     const { tossup: t, buzz: b, bonus: bn } = this.s;
     if (this.s.phase === 'reading' && t) this.retime('dead', (s.deadSeconds - before.deadSeconds) * 1000, t);
+    if (!!s.ownPace !== !!before.ownPace) this.paceChanged();
     if (this.s.phase === 'buzz' && b && !b.prompts) this.retime('answer', (s.answerSeconds - before.answerSeconds) * 1000, b);
     if (this.s.phase === 'bonus' && bn && !bn.prompts) this.retime('bonus', (s.bonusSeconds - before.bonusSeconds) * 1000, bn);
     if (this.s.phase !== 'lobby') {
-      const changes = SETTING_LABELS.filter(([k]) => s[k] !== before[k]).map(([k, label, unit]) =>
+      const changes = SETTING_LABELS.filter(([k]) => (k === 'ownPace' ? !!s[k] !== !!before[k] : s[k] !== before[k])).map(([k, label, unit]) =>
         typeof s[k] === 'boolean' ? `${label} ${s[k] ? 'on' : 'off'}` : `${label} to ${s[k]}${unit}`);
       if (s.mode !== before.mode) changes.unshift(s.mode === 'teams' ? 'the format to teams' : 'the format to free-for-all');
       if (s.gameLength !== before.gameLength) changes.push(s.gameLength ? `the game length to ${s.gameLength} tossups` : 'the game length to no limit');
@@ -1119,6 +1163,7 @@ export class Room {
       this.s.readerId = null;
       if (old && this.s.settings.mode === 'teams') this.autoAssign(old);
       if (old) this.system(`${old.name} is no longer reading.`);
+      this.endOwnPace();
     } else {
       if (target !== by && by !== this.s.hostId && by !== this.s.readerId) fail('Only the host or reader can assign someone else.');
       if (this.readerOnline() && this.s.readerId !== target && by !== this.s.readerId) fail(`${this.player(this.s.readerId!)!.name} is already reading.`);
@@ -1250,7 +1295,8 @@ export class Room {
   makeDaily(info: Omit<DailyInfo, 'done' | 'total'>, tossups: Tossup[]) {
     this.s.daily = { ...info, total: tossups.length, done: false };
     this.useDailyQuestions(tossups);
-    this.s.settings = { ...structuredClone(DEFAULT_SETTINGS), mode: 'ffa', bonuses: false, deadSeconds: 3, source: 'upload' };
+    // Powers and negs stay on here (a new room's default is off) so every day's scores compare with the ones before.
+    this.s.settings = { ...structuredClone(DEFAULT_SETTINGS), mode: 'ffa', powers: true, negs: true, bonuses: false, deadSeconds: 3, source: 'upload' };
   }
 
   /** (Re)attach the daily questions, e.g. after a restart. */
@@ -1289,7 +1335,7 @@ export class Room {
   makeSurvival(playerKey: string) {
     this.s.survival = { playerKey, lives: SURVIVAL_LIVES, marks: '', startedAt: Date.now(), done: false };
     this.useSurvivalQuestions();
-    this.s.settings = { ...structuredClone(DEFAULT_SETTINGS), mode: 'ffa', bonuses: false, deadSeconds: 3, source: 'upload', topicVote: false };
+    this.s.settings = { ...structuredClone(DEFAULT_SETTINGS), mode: 'ffa', powers: true, negs: true, bonuses: false, deadSeconds: 3, source: 'upload', topicVote: false };
   }
 
   /** (Re)attach the survival questions, e.g. after a restart. Questions already played stay in seenTossups. */
@@ -1504,7 +1550,8 @@ export class Room {
     };
     this.s.phase = 'reading';
     this.broadcast();
-    this.setTimer('read', TIMING.startDelayMs, () => this.readNext());
+    if (this.ownPace()) this.armReaderWait();
+    else this.setTimer('read', TIMING.startDelayMs, () => this.readNext());
     void this.fillQueue();
   }
 
@@ -1570,6 +1617,7 @@ export class Room {
   private readNext() {
     const t = this.s.tossup;
     if (!t || t.ended || this.s.phase !== 'reading' || t.paused) return;
+    if (this.ownPace()) return; // the reader moves through the question themselves
     if (t.revealed >= t.words.length) return this.openDeadWindow();
     this.revealWord();
     if (t.revealed >= t.words.length) this.openDeadWindow();
@@ -1586,10 +1634,23 @@ export class Room {
 
   private openDeadWindow() {
     const t = this.s.tossup!;
+    this.clearTimer('readerWait');
     const ms = buzzWindowSeconds(this.s.settings) * 1000;
     t.deadline = Date.now() + ms;
     this.setTimer('dead', ms, () => this.endTossup(null));
     this.broadcast();
+  }
+
+  /** The reader switched between the moving cursor and their own pace, perhaps in the middle of a question. */
+  private paceChanged() {
+    const t = this.s.tossup;
+    if (!t || t.ended || this.s.phase !== 'reading') return;
+    if (this.ownPace()) {
+      this.clearTimer('read');
+      // A paused cursor means nothing at their own pace: they just read on.
+      if (t.paused) { t.paused = false; this.clearPauseLimit('reading'); if (t.revealed >= t.words.length && !this.pending.length) this.openDeadWindow(); }
+      if (!t.deadline) this.armReaderWait();
+    } else this.resumeAutoRead();
   }
 
   /** Reader controls: pause / resume the teleprompter. */
@@ -1613,6 +1674,7 @@ export class Room {
     // A buzz is waiting to be decided: reading stays stopped; resolveBuzz takes it from here.
     if (this.pending.length) this.broadcast();
     else if (t.revealed >= t.words.length) this.openDeadWindow();
+    else if (this.ownPace()) { this.broadcast(); this.armReaderWait(); }
     else { this.broadcast(); this.setTimer('read', 150, () => this.readNext()); }
   }
 
@@ -1626,13 +1688,16 @@ export class Room {
     if (target <= t!.revealed) return;
     while (t!.revealed < target) this.revealWord();
     if (t!.revealed >= t!.words.length) { this.clearTimer('read'); if (!t!.paused) this.openDeadWindow(); else this.broadcast(); }
+    else if (this.ownPace()) this.broadcast();
     else if (!t!.paused) this.setTimer('read', this.wordMs(t!.words[t!.revealed - 1]), () => this.readNext());
   }
 
   buzz(by: string, clientCount: number) {
     const t = this.s.tossup;
     if (!t || this.s.phase !== 'reading' || t.ended) fail('You cannot buzz right now.');
-    if (t!.revealed === 0) fail('Wait for the first word.');
+    // At the reader's own pace the words don't reach players and the server can't see where the reader is: a buzz can
+    // come at any point and lands where the reader last tapped (powers and negs are off, so it only places the marker).
+    if (t!.revealed === 0 && !this.ownPace()) fail('Wait for the first word.');
     this.notPaused();
     const teamId = this.teamOf(by) ?? fail(by === this.s.readerId ? 'The reader cannot buzz.' : 'Join a team to buzz.');
     // A frozen buzzer just does nothing: no error, no buzz.
@@ -1731,6 +1796,12 @@ export class Room {
       this.system('The reader didn’t rule for 5 minutes, so the automatic check decided.');
       return this.applyBonusVerdict(bn.awaiting.suggestion, bn.awaiting.given);
     }
+    const t = this.s.tossup;
+    if (this.s.phase === 'reading' && t && !t.ended && this.ownPace() && !this.pending.length && t.revealed < t.words.length) {
+      this.system('The reader didn’t finish reading for 5 minutes, so the last chance to buzz started.');
+      while (t.revealed < t.words.length) this.revealWord();
+      return this.openDeadWindow();
+    }
     if (this.s.phase === 'tossupEnd' || (this.s.phase === 'bonus' && bn?.done)) {
       this.system('The reader stepped away for 5 minutes, so the game moved on.');
       try { this.next(this.s.readerId!); } catch { /* nothing to move on to */ }
@@ -1785,6 +1856,11 @@ export class Room {
     const remaining = [...this.activeTeams()].filter((id) => !t.locked.has(id));
     if (!remaining.length) return this.endTossup(null);
     this.s.phase = 'reading';
+    if (this.ownPace()) {
+      // The reader just carries on reading; players can buzz again right away.
+      if (t.revealed < t.words.length) { this.armReaderWait(); return this.broadcast(); }
+      return this.openDeadWindow();
+    }
     if (this.readerOnline() && t.revealed < t.words.length) t.paused = true; // the reader resumes when ready
     if (t.paused) return this.broadcast();
     if (t.revealed < t.words.length) { this.broadcast(); this.setTimer('read', 500, () => this.readNext()); }

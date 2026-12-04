@@ -49,6 +49,13 @@ export interface Settings {
    * Missing (rooms saved before it existed) means on.
    */
   bigScreenWords?: boolean;
+  /**
+   * Only matters while a reader is online: the reader reads at their own pace and presses Done reading. Nothing moves
+   * on its own, players only listen, and they can buzz at any point. The server can't know which word the reader had
+   * reached, so powers and negs are off while it's on (turning it on turns them off). Only the reader changes it.
+   * Missing (rooms saved before it existed) means off.
+   */
+  ownPace?: boolean;
   /** When a reader is present, the reader rules on answers (auto-check is a suggestion). */
   readerRules: boolean;
   /** No reader: between tossups, players vote on the next tossup's category. */
@@ -65,8 +72,8 @@ export const DEFAULT_SETTINGS: Settings = {
   answerSeconds: 10,
   bonusSeconds: 20,
   deadSeconds: 5,
-  powers: true,
-  negs: true,
+  powers: false,
+  negs: false,
   bonuses: false,
   powerValue: 15,
   tenValue: 10,

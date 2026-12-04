@@ -17,7 +17,7 @@ function provider(): QuestionProvider {
 async function setup(settings: Record<string, unknown> = { bounty: true }) {
   const room = new Room('BNTY', io, { qbreader: provider() });
   const ids = ['Ann', 'Bob'].map((n) => room.join(n).playerId);
-  room.updateSettings(ids[0], { wpm: 600, ...settings });
+  room.updateSettings(ids[0], { wpm: 600, powers: true, negs: true, ...settings });
   room.start(ids[0]);
   await flush();
   return { room, ids };
