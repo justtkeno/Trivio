@@ -68,7 +68,7 @@ describe('bots', () => {
     botRandom.next = () => 0.01;
     const room = new Room('BOTS', io, { qbreader: provider() });
     const host = room.join('Hao').playerId;
-    room.updateSettings(host, { mode: 'teams', wpm: 600 });
+    room.updateSettings(host, { mode: 'teams', bonuses: true, wpm: 600 });
     const { playerId: bot } = botsFor(room).add(host, 'expert');
     const botTeam = room.s.players.find((p) => p.id === bot)!.teamId!;
     expect(botTeam).not.toBe(room.s.players.find((p) => p.id === host)!.teamId);

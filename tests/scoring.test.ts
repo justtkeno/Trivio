@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULT_SETTINGS, type Ruling } from '../src/shared/types';
 import { computePlayerStats, computeTeamTotals, parseTossupText, scoreTossup } from '../src/server/game/scoring';
 
-const S = DEFAULT_SETTINGS;
+const S = { ...DEFAULT_SETTINGS, powers: true, negs: true }; // standard scoring (a new room has them off)
 
 describe('parseTossupText', () => {
   it('finds the power mark as its own token', () => {

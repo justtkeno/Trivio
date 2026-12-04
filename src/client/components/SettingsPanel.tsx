@@ -115,8 +115,9 @@ export function SettingsPanel({ s, onClose, only }: { s: PublicState; onClose: (
         {tab === 'scoring' && (
         <section>
           <h3>Scoring</h3>
-          {check('powers', 'Powers', 'correct before the (*) earns extra', 'power')}
-          {check('negs', 'Negs', 'wrong answers before the question ends lose points', 'neg')}
+          {check('powers', 'Powers', 'correct before the (*) earns extra', 'power', !!f.ownPace)}
+          {check('negs', 'Negs', 'wrong answers before the question ends lose points', 'neg', !!f.ownPace)}
+          {f.ownPace && <p className="muted small">Off while the reader reads at their own pace: the app can’t tell which word they’d reached.</p>}
           {check('bounty', 'Bounty tossups', 'now and then a tossup is worth double for a correct answer; it’s marked before it’s read', 'bounty')}
           {check('bonuses', 'Bonuses', f.mode === 'teams' ? 'team that gets the tossup plays a 3-part bonus' : 'player who gets the tossup plays a bonus', 'bonus')}
           <div className="grid4">
@@ -136,12 +137,17 @@ export function SettingsPanel({ s, onClose, only }: { s: PublicState; onClose: (
 
         <section>
           <h3>Reader <Info term="reader" /></h3>
-          {check('showTextToPlayers', 'Players follow along on their phones', `shown at the reading speed (${f.wpm} wpm); off = players only listen`, undefined, !isReader)}
+          <label className={`check ${isReader || (f.ownPace && !s.readerId) ? '' : 'disabled'}`}>
+            <input type="checkbox" checked={!!f.ownPace} disabled={!isReader && !(f.ownPace && !s.readerId)}
+              onChange={(e) => setF((x) => ({ ...x, ownPace: e.target.checked, ...(e.target.checked ? { powers: false, negs: false } : {}) }))} />
+            <span>Read at my own pace<small className="muted"> — no moving cursor; players only listen; press Done reading at the end. Turns powers and negs off</small></span>
+          </label>
+          {check('showTextToPlayers', 'Players follow along on their phones', f.ownPace ? 'not at your own pace: players listen' : `shown at the reading speed (${f.wpm} wpm); off = players only listen`, undefined, !isReader || !!f.ownPace)}
           <label className={`check ${isReader ? '' : 'disabled'}`}>
             <input type="checkbox" checked={f.bigScreenWords !== false} disabled={!isReader} onChange={(e) => set('bigScreenWords', e.target.checked)} />
             <span>Words on the big screen<small className="muted"> — the TV view shows the question as it’s read (never the answer early), even when phones only listen</small></span>
           </label>
-          {!isReader && <p className="muted small">Only the reader chooses where the words show.</p>}
+          {!isReader && <p className="muted small">Only the reader chooses how the questions are read and where the words show.</p>}
           {check('readerRules', 'Reader rules on answers', 'auto-check becomes a suggestion')}
         </section>
         </>)}
@@ -295,7 +301,7 @@ export const partyOn = (f: Settings) => f.mode === 'ffa' && f.topicVote;
 function pickFormat(x: Settings, m: 'ffa' | 'teams' | 'party'): Settings {
   if (m === 'party') return { ...x, mode: 'ffa', bonuses: x.mode === 'ffa' ? x.bonuses : false, topicVote: true };
   if (m === 'ffa') return { ...x, mode: 'ffa', bonuses: x.mode === 'ffa' ? x.bonuses : false, topicVote: false };
-  return { ...x, mode: 'teams', bonuses: true };
+  return { ...x, mode: 'teams' };
 }
 
 /** The packet format, shown under "File format" and offered as a starter file. */

@@ -167,3 +167,103 @@ describe('the big screen with a reader', () => {
     expect(room.snapshot(SPECTATOR).tossup?.textVisible).toBe(true);
   });
 });
+
+describe('reading at the reader’s own pace', () => {
+  async function withHost() {
+    const room = new Room('PACE', io, { qbreader: provider() });
+    const host = room.join('Hal').playerId;
+    const reader = room.join('Rae').playerId;
+    const player = room.join('Pat').playerId;
+    room.setReader(reader, reader);
+    await flush();
+    return { room, host, reader, player };
+  }
+  // "Question t1 has words (*) and ends here": 7 words, the (*) after the 4th.
+
+  it('a new room has powers, negs and bonuses off', () => {
+    const room = new Room('DEFS', io, { qbreader: provider() });
+    expect(room.s.settings).toMatchObject({ powers: false, negs: false, bonuses: false });
+    const host = room.join('Hal').playerId;
+    room.updateSettings(host, { mode: 'teams' });
+    expect(room.s.settings.bonuses).toBe(false); // teams no longer turn bonuses on by themselves
+  });
+
+  it('only the reader turns it on, and turning it on turns powers and negs off', async () => {
+    const { room, host, reader } = await withHost();
+    room.updateSettings(host, { powers: true, negs: true });
+    expect(() => room.updateSettings(host, { ownPace: true })).toThrow('Only the reader');
+    room.updateSettings(reader, { ownPace: true });
+    expect(room.s.settings).toMatchObject({ ownPace: true, powers: false, negs: false });
+  });
+
+  it('powers and negs stay off while it is on: refused alone, left out of a preset', async () => {
+    const { room, host, reader } = await withHost();
+    room.updateSettings(reader, { ownPace: true });
+    expect(() => room.updateSettings(host, { powers: true })).toThrow('stay off');
+    expect(() => room.updateSettings(reader, { negs: true })).toThrow('stay off');
+    room.updateSettings(host, { powers: true, negs: true, wpm: 300 });
+    expect(room.s.settings).toMatchObject({ powers: false, negs: false, wpm: 300 });
+    // Back to the moving cursor: they can be turned on again.
+    room.updateSettings(reader, { ownPace: false });
+    room.updateSettings(host, { powers: true });
+    expect(room.s.settings.powers).toBe(true);
+  });
+
+  it('nothing moves by itself, players only listen and can buzz any time, Done reading opens the last chance', async () => {
+    const { room, reader, player } = await withHost();
+    room.updateSettings(reader, { ownPace: true, showTextToPlayers: true, readerRules: false });
+    room.start(reader);
+    await flush();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(room.s.tossup?.revealed).toBe(0);
+    expect(room.snapshot(player).tossup?.textVisible).toBe(false);
+    // A wrong answer costs nothing and the reader just reads on.
+    room.buzz(player, 0);
+    await vi.advanceTimersByTimeAsync(500);
+    expect(room.s.phase).toBe('buzz');
+    room.submitAnswer(player, 'nope');
+    expect(room.s.rulings.at(-1)).toMatchObject({ kind: 'zero', points: 0 });
+    expect(room.s.phase).toBe('reading');
+    expect(room.s.tossup?.paused).toBe(false);
+    room.revealTo(reader, 7);
+    expect(room.s.tossup?.deadline).toBeTruthy();
+  });
+
+  it('a correct buzz before the (*) scores a plain 10', async () => {
+    const { room, reader, player } = await withHost();
+    room.updateSettings(reader, { ownPace: true, readerRules: false });
+    room.start(reader);
+    await flush();
+    room.buzz(player, 0);
+    await vi.advanceTimersByTimeAsync(500);
+    room.submitAnswer(player, 'answer t1');
+    expect(room.s.rulings.at(-1)).toMatchObject({ kind: 'ten', points: 10 });
+  });
+
+  it('ends when the reader leaves the seat, so the host can turn powers back on', async () => {
+    const { room, host, reader } = await withHost();
+    room.updateSettings(reader, { ownPace: true });
+    room.setReader(reader, null);
+    expect(room.s.settings.ownPace).toBe(false);
+    room.updateSettings(host, { powers: true });
+    expect(room.s.settings.powers).toBe(true);
+  });
+
+  it('if the reader drops mid-question, the app reads on its own', async () => {
+    const { room, reader } = await withHost();
+    room.updateSettings(reader, { ownPace: true });
+    room.start(reader);
+    await flush();
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(room.s.tossup?.revealed).toBe(0);
+    room.disconnect(reader);
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(room.s.tossup?.revealed).toBeGreaterThan(0);
+  });
+
+  it('the daily challenge keeps powers and negs', () => {
+    const room = new Room('DAYP', io, {});
+    room.makeDaily({ day: '2026-12-04', playerKey: 'g:x' } as any, []);
+    expect(room.s.settings).toMatchObject({ powers: true, negs: true, bonuses: false });
+  });
+});

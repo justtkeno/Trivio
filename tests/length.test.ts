@@ -58,7 +58,7 @@ describe('game length', () => {
   });
 
   it('plays the bonus earned on the last tossup before ending', async () => {
-    const { room, ids } = await setup({ gameLength: 1, mode: 'teams' });
+    const { room, ids } = await setup({ gameLength: 1, mode: 'teams', bonuses: true });
     await convert(room, ids[0]);
     expect(room.s.tossup!.bonusTeam).toBeTruthy();
     room.next(ids[0]);
