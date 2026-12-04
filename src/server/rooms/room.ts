@@ -30,6 +30,10 @@ export interface RoomIO {
   gameSummary?(summary: GameSummary): void;
   /** A player was kicked: stop sending them this room's updates. */
   remove?(playerId: string): void;
+  /** Questions these players had in earlier games, one newest-first list per player, so a new game avoids them. */
+  pastQuestions?(keys: string[]): Promise<string[][]>;
+  /** These players just got this question (a tossup or bonus id). */
+  questionPlayed?(keys: string[], id: string): void;
 }
 
 /** A logged-in player's account, attached when they join. */
@@ -111,6 +115,8 @@ export const TIMING = {
 };
 
 interface Player {
+  /** Whose question history this seat uses (`a:` account or `g:` guest browser). Server only: never sent to clients. */
+  historyKey?: string;
   id: string; token: string; name: string; online: boolean; teamId: string | null; bot?: BotSkill; accountId?: string; username?: string; admin?: boolean; level?: number; pic?: string; ping?: number;
   /** Signed-in players: their profile color and avatar frame (missing = the defaults). */
   color?: string; frame?: string;
@@ -437,6 +443,36 @@ export class Room {
     }
   }
 
+  /** The history keys of the people here now (not bots). Daily and survival rooms keep their own fixed rules. */
+  private historyKeys(): string[] {
+    if (this.s.daily || this.s.survival) return [];
+    return [...new Set(this.s.players.filter((p) => !p.bot && p.online && p.historyKey).map((p) => p.historyKey!))];
+  }
+
+  /**
+   * Pick a question nobody here has had in an earlier game. When everything that fits has been seen, the
+   * ones seen longest ago may come back (only the most recent 1000, then 200, are kept out), then any the room hasn't read.
+   */
+  private async freshQuestion<T>(roomSeen: Set<string>, get: (seen: Set<string>) => Promise<T | null>): Promise<T | null> {
+    const keys = this.historyKeys();
+    const past = keys.length && this.io.pastQuestions ? await this.io.pastQuestions(keys).catch(() => []) : [];
+    if (past.some((l) => l.length)) {
+      for (const n of [Infinity, 1000, 200]) {
+        const avoid = new Set(roomSeen);
+        for (const list of past) for (const id of list.slice(0, n)) avoid.add(id);
+        const q = await get(avoid);
+        if (q) return q;
+      }
+    }
+    return get(roomSeen);
+  }
+
+  /** Remember that the people here got this question. */
+  private played(id: string) {
+    const keys = this.historyKeys();
+    if (keys.length) this.io.questionPlayed?.(keys, id);
+  }
+
   private setTimer(name: string, ms: number, fn: () => void) {
     this.clearTimer(name);
     const entry = { h: null as ReturnType<typeof setTimeout> | null, fn, due: Date.now() + Math.max(0, ms) };
@@ -543,7 +579,7 @@ export class Room {
 
   // ---------- membership ----------
 
-  join(name: string, token?: string, account?: JoinAccount): { playerId: string; token: string } {
+  join(name: string, token?: string, account?: JoinAccount, historyKey?: string | null): { playerId: string; token: string } {
     const clean = cleanName(name);
     const ban = this.s.banned;
     if (ban && ((token && ban.tokens.includes(token)) || (account && ban.accounts.includes(account.id)))) fail('You were banned from this room.');
@@ -555,6 +591,7 @@ export class Room {
     if (existing) {
       existing.online = true;
       if (clean) existing.name = clean;
+      if (historyKey) existing.historyKey = historyKey;
       if (account && !existing.accountId) { existing.accountId = account.id; existing.username = account.username; }
       if (account && existing.accountId === account.id) { existing.level = account.level; Object.assign(existing, seatLook(account)); }
       // Admin powers need the admin to be logged in right now, not just a saved seat token.
@@ -572,7 +609,7 @@ export class Room {
     if (this.s.survival && this.s.players.length) fail('Survival is played solo. Start your own run from the home page.');
     if (this.s.players.length >= 60) fail('This room is full.');
     const p: Player = {
-      id: rid(), token: rid(24), name: clean, online: true, teamId: null,
+      id: rid(), token: rid(24), name: clean, online: true, teamId: null, ...(historyKey ? { historyKey } : {}),
       ...(account ? { accountId: account.id, username: account.username, ...(account.admin ? { admin: true } : {}), ...(account.title ? { title: account.title } : {}), ...(account.level ? { level: account.level } : {}), ...seatLook(account) } : {}),
     };
     this.s.players.push(p);
@@ -1467,11 +1504,11 @@ export class Room {
     let q: Tossup | null = voted ? null : this.upcoming.shift() ?? null;
     try {
       // The voted topic narrows the room's filters for this one tossup; if it has nothing left, fall back to the filters.
-      if (voted) q = await this.fetchQuestion('nextTossup', this.onlyCategory(voted), this.s.seenTossups);
+      if (voted) q = await this.freshQuestion(this.s.seenTossups, (seen) => this.fetchQuestion('nextTossup', this.onlyCategory(voted), seen));
       // The voted topic ran out of questions: end its run early and play from the room's filters.
       if (voted && !q && run) run.played = run.total;
       else if (run) run.played++;
-      q ??= await this.fetchQuestion('nextTossup', this.s.settings.filters, this.s.seenTossups);
+      q ??= await this.freshQuestion(this.s.seenTossups, (seen) => this.fetchQuestion('nextTossup', this.s.settings.filters, seen));
     } catch (e: any) {
       if (gen !== this.loadGen) return;
       this.s.message = `${e?.message ?? e}. Try again, or switch the question source to Built-in questions.`;
@@ -1496,6 +1533,7 @@ export class Room {
       return this.broadcast();
     }
     this.s.seenTossups.add(q.id);
+    this.played(q.id);
     const { words, powerIndex } = parseTossupText(q.question);
     this.s.tossup = {
       num: ++this.s.tossupNum, q, words, powerIndex, revealed: 0, revealTimes: [], locked: new Set(), markers: [],
@@ -1536,7 +1574,7 @@ export class Room {
     const gen = this.queueGen;
     try {
       while (this.upcoming.length < this.queueTarget() && this.wantsQueue() && gen === this.queueGen) {
-        const q = await this.provider().nextTossup(this.s.settings.filters, this.s.seenTossups);
+        const q = await this.freshQuestion(this.s.seenTossups, (seen) => this.provider().nextTossup(this.s.settings.filters, seen));
         if (!q || gen !== this.queueGen) break;
         this.s.seenTossups.add(q.id);
         this.upcoming.push(q);
@@ -1907,7 +1945,7 @@ export class Room {
     this.broadcast();
     let q: Bonus | null = null;
     try {
-      q = await this.fetchQuestion('nextBonus', this.s.settings.filters, this.s.seenBonuses);
+      q = await this.freshQuestion(this.s.seenBonuses, (seen) => this.fetchQuestion('nextBonus', this.s.settings.filters, seen));
     } catch (e: any) {
       if (gen !== this.loadGen) return;
       this.s.message = `Could not load a bonus (${e?.message ?? e}). Moving on.`;
@@ -1918,6 +1956,7 @@ export class Room {
       return this.loadTossup().then(() => { this.s.message ??= null; });
     }
     this.s.seenBonuses.add(q.id);
+    this.played(q.id);
     this.s.bonus = {
       num: ++this.s.bonusNum, tossup: this.s.tossupNum, teamId, q, current: 0, results: [], deadline: null, typing: '', prompts: 0, revealing: false, done: false,
     };

@@ -2,6 +2,7 @@ import * as arts from './arts-religion-pop';
 import * as history from './history-geo-events';
 import * as lit from './lit-myth-phil';
 import * as more from './more-academic';
+import * as more2 from './more-academic-2';
 import * as science from './science-other-social';
 import * as topics from './topics';
 import * as tFood from './topics-food';
@@ -24,10 +25,11 @@ export const TOPIC_TAGS: Record<string, string[]> = {
   'cat-t-ss-3': ['economics'], 'cat-t-ss-4': ['economics'], 'cat-t-ss-5': ['economics'], 'cat-b-ss-1': ['economics'], 'cat-b-ss-4': ['economics'],
   'cat-t-ss-1': ['psychology'], 'cat-t-ss-2': ['psychology'], 'cat-t-ss-6': ['psychology'], 'cat-t-ss-7': ['psychology'], 'cat-t-ss-12': ['psychology'],
   'cat-b-ss-2': ['psychology'], 'cat-b-ss-3': ['psychology'],
-  'cat-t-oa-13': ['math'], 'cat-t-oa-15': ['math', 'tech'], 'cat-t-oa-14': ['tech'], 'cat-t-ss-13': ['economics'], 'cat-t-ss-14': ['economics'], 'cat-t-sci-17': ['space'],
+  'cat-t-oa-13': ['math'], 'cat-t-oa-15': ['math', 'tech'], 'cat-t-oa-14': ['tech'], 'cat-t-ss-13': ['economics'], 'cat-t-ss-14': ['economics'], 'cat-t-sci-17': ['space'], 'cat-t-oa-17': ['math'], 'cat-t-oa-18': ['math'], 'cat-t-oa-19': ['math'], 'cat-t-ss-17': ['economics'], 'cat-t-ss-16': ['psychology'],
+  'cat-b-ss-5': ['psychology'], 'cat-b-ss-6': ['economics'], 'cat-b-oa-5': ['math'], 'cat-b-sci-7': ['space'], 'cat-t-pop-22': ['tech'],
   'cat-t-pop-11': ['minecraft'], 'cat-t-pop-10': ['memes'], 'cat-b-pop-4': ['memes'], 'cat-b-pop-movies-1': ['superheroes'],
 };
 const tag = <T extends Tossup | Bonus>(q: T): T => (TOPIC_TAGS[q.id] ? { ...q, topics: [...(q.topics ?? []), ...TOPIC_TAGS[q.id]] } : q);
 
-export const CATALOG_TOSSUPS = [...lit.TOSSUPS, ...history.TOSSUPS, ...science.TOSSUPS, ...arts.TOSSUPS, ...more.TOSSUPS, ...topics.TOSSUPS, ...TOPIC_FILES.flatMap((f) => f.TOSSUPS)].map(tag);
-export const CATALOG_BONUSES = [...lit.BONUSES, ...history.BONUSES, ...science.BONUSES, ...arts.BONUSES, ...more.BONUSES, ...topics.BONUSES, ...TOPIC_FILES.flatMap((f) => f.BONUSES)].map(tag);
+export const CATALOG_TOSSUPS = [...lit.TOSSUPS, ...history.TOSSUPS, ...science.TOSSUPS, ...arts.TOSSUPS, ...more.TOSSUPS, ...more2.TOSSUPS, ...topics.TOSSUPS, ...TOPIC_FILES.flatMap((f) => f.TOSSUPS)].map(tag);
+export const CATALOG_BONUSES = [...lit.BONUSES, ...history.BONUSES, ...science.BONUSES, ...arts.BONUSES, ...more.BONUSES, ...more2.BONUSES, ...topics.BONUSES, ...TOPIC_FILES.flatMap((f) => f.BONUSES)].map(tag);

@@ -21,6 +21,7 @@ import { Feedback, FeedbackError } from './feedback/feedback';
 import { FileFeedbackStore, PgFeedbackStore } from './feedback/store';
 import { BoostError, Boosts, FileBoostStore, PgBoostStore } from './boosts/boosts';
 import { Survival } from './survival/survival';
+import { FileHistoryStore, PgHistoryStore, QuestionHistory } from './history/history';
 import { FileSurvivalStore, PgSurvivalStore } from './survival/store';
 import { Stats } from './stats/stats';
 import { Leaderboards } from './leaderboards/leaderboards';
@@ -63,6 +64,15 @@ const feedback = new Feedback(process.env.DATABASE_URL ? new PgFeedbackStore(pro
 const survival = new Survival(
   process.env.DATABASE_URL ? new PgSurvivalStore(process.env.DATABASE_URL) : new FileSurvivalStore(join(DATA_DIR, `survival-${PORT}.json`)),
 );
+
+// Which questions each player has had, so new games (in any room) deal them fresh ones.
+const history = new QuestionHistory(process.env.DATABASE_URL ? new PgHistoryStore(process.env.DATABASE_URL) : new FileHistoryStore(join(DATA_DIR, `history-${PORT}.json`)));
+// Keep only the lists of people sitting in a room in memory; the rest load again when they next play.
+setInterval(() => {
+  const here = new Set<string>();
+  for (const r of store.all()) for (const p of r.s.players) if (p.historyKey) here.add(p.historyKey);
+  history.trim((k) => here.has(k));
+}, 10 * 60_000).unref();
 
 // Profiles show each account's daily challenge record and best survival run.
 accounts.profileExtras = async (u) => {
@@ -251,6 +261,8 @@ function roomIO(code: string): RoomIO {
     emitTo(playerIds, event, payload) {
       for (const id of playerIds) io.to(id === SPECTATOR ? `w:${code}` : `p:${code}:${id}`).emit(event, payload);
     },
+    pastQuestions: (keys) => Promise.all(keys.map((k) => history.get(k))),
+    questionPlayed(keys, id) { void history.add(keys, id); },
     gameOver(records) {
       void accounts.record(records).then((gains) => {
         for (const g of gains) {
@@ -357,7 +369,7 @@ setInterval(() => saveRooms(), 3000).unref();
 // Bots watch every room a few times a second and buzz / answer when their moment comes.
 setInterval(() => { for (const room of store.all()) botsFor(room).tick(); }, 100).unref();
 for (const sig of ['SIGINT', 'SIGTERM'] as const) {
-  process.on(sig, () => { saveRooms(true); fileAccounts?.flush(); reportStore.flush(); feedback.flush(); stats.flush(); boosts.flush(); process.exit(0); });
+  process.on(sig, () => { saveRooms(true); fileAccounts?.flush(); reportStore.flush(); feedback.flush(); stats.flush(); boosts.flush(); history.flush(); process.exit(0); });
 }
 // A promise nobody awaited failed: log it. Exiting would end every game on the server over one request.
 process.on('unhandledRejection', (e: any) => console.error('Unhandled rejection:', e?.stack ?? e));
@@ -450,12 +462,14 @@ io.on('connection', (socket) => {
     if (!io.sockets.adapter.rooms.get(seat)?.size) store.get(code)?.disconnect(playerId);
   };
 
-  const enter = (room: Room, name: string, token: string | undefined, ack: Ack) => {
+  const enter = (room: Room, name: string, token: string | undefined, ack: Ack, guestKey?: unknown) => {
     try {
       const prev = socket.data as SocketData;
       if (prev.code && prev.playerId && prev.code !== room.s.code) leaveSeat(prev.code, prev.playerId);
       if (prev.watching && prev.code) { socket.leave(prev.code); socket.leave(`w:${prev.code}`); }
-      const { playerId, token: tok } = room.join(name, token, accounts.of(socket));
+      const historyKey = playerKeyFor(accounts.of(socket)?.id, guestKey);
+      if (historyKey) void history.get(historyKey); // load it now, before the first question is picked
+      const { playerId, token: tok } = room.join(name, token, accounts.of(socket), historyKey);
       socket.data = { code: room.s.code, playerId } satisfies SocketData;
       socket.join(room.s.code);
       socket.join(`p:${room.s.code}:${playerId}`);
@@ -470,10 +484,10 @@ io.on('connection', (socket) => {
   on('room:create', (raw: unknown, ack: Ack) => {
     if (typeof ack !== 'function') return;
     if (!createLimit.allow(socket.id) || !createLimitIp.allow(ipOf(socket))) return ack({ ok: false, error: SLOW_DOWN });
-    const { name, solo, settings } = payload<{ name: string; solo?: boolean; settings?: Partial<Settings> }>(raw);
+    const { name, solo, settings, key } = payload<{ name: string; solo?: boolean; settings?: Partial<Settings>; key?: string }>(raw);
     if (!String(name ?? '').trim()) return ack({ ok: false, error: 'Pick a display name.' });
     const room = makeRoom();
-    enter(room, String(name), undefined, ack);
+    enter(room, String(name), undefined, ack, key);
     const host = (socket.data as SocketData).playerId;
     // Start from the settings this host used last time (saved in their browser).
     if (host && settings && typeof settings === 'object') {
@@ -590,10 +604,10 @@ io.on('connection', (socket) => {
 
   on('room:join', (raw: unknown, ack: Ack) => {
     if (typeof ack !== 'function') return;
-    const { code, name, token } = payload<{ code: string; name: string; token?: string }>(raw);
+    const { code, name, token, key } = payload<{ code: string; name: string; token?: string; key?: string }>(raw);
     const room = store.get(String(code ?? '').trim());
     if (!room) return ack({ ok: false, error: `No room with code ${String(code).toUpperCase()}.` });
-    enter(room, String(name ?? ''), typeof token === 'string' ? token : undefined, ack);
+    enter(room, String(name ?? ''), typeof token === 'string' ? token : undefined, ack, key);
   });
 
   // ---------- site admin, from any page ----------

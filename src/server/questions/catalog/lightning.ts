@@ -331,6 +331,12 @@ const TOPIC_TAGS: Record<string, string[]> = {
   'lt-oth-22': ['tech'], 'lt-oth-28': ['tech'],
   'lt-soc-11': ['economics'], 'lt-soc-14': ['economics'], 'lt-soc-17': ['economics'], 'lt-soc-19': ['economics'], 'lt-soc-20': ['economics'],
   'lt-soc-15': ['psychology'], 'lt-soc-16': ['psychology'], 'lt-soc-18': ['psychology'],
+  'lt-sci-63': ['space'], 'lt-sci-68': ['space'], 'lt-sci-76': ['space'], 'lt-sci-81': ['space'], 'lt-sci-87': ['space'],
+  'lt-oth-31': ['math'], 'lt-oth-32': ['math'], 'lt-oth-33': ['math'], 'lt-oth-34': ['math'], 'lt-oth-35': ['math'], 'lt-oth-37': ['math'],
+  'lt-oth-38': ['math'], 'lt-oth-39': ['math'], 'lt-oth-43': ['math'], 'lt-oth-44': ['math'], 'lt-oth-45': ['math'], 'lt-oth-46': ['math'], 'lt-oth-47': ['math'],
+  'lt-oth-42': ['tech'], 'lt-pop-96': ['tech'],
+  'lt-soc-23': ['economics'], 'lt-soc-24': ['economics'], 'lt-soc-25': ['economics'], 'lt-soc-26': ['economics'], 'lt-soc-31': ['economics'], 'lt-soc-32': ['economics'],
+  'lt-soc-27': ['psychology'], 'lt-soc-28': ['psychology'], 'lt-soc-29': ['psychology'], 'lt-soc-34': ['psychology'],
 };
 
 export const LIGHTNING: Tossup[] = [...ALL, ...MORE_LIGHTNING, ...TOPIC_LIGHTNING].map((q) => (TOPIC_TAGS[q.id] ? { ...q, topics: [...(q.topics ?? []), ...TOPIC_TAGS[q.id]] } : q));

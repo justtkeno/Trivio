@@ -54,7 +54,7 @@ function Player() {
 
   const enter = useCallback(async (code: string, name: string) => {
     const token = prefs.token(code) ?? (joined.current?.code === code ? joined.current.token : undefined);
-    const res = await call<{ code: string; playerId: string; token: string; chat: ChatMessage[] }>('room:join', { code, name, token });
+    const res = await call<{ code: string; playerId: string; token: string; chat: ChatMessage[] }>('room:join', { code, name, token, key: dailyKey() });
     afterJoin(res, name);
   }, []);
 
@@ -71,7 +71,7 @@ function Player() {
     warmAudio(); // still inside the tap: a solo game starts at once, and a bot may buzz before the next tap
     // Solo practice uses its own question choice (Practice settings on Home) over the host's usual rules.
     const settings = solo ? { ...prefs.settings(), ...prefs.practice() } : prefs.settings();
-    const res = await call<{ code: string; playerId: string; token: string; chat: ChatMessage[] }>('room:create', { name, solo, settings });
+    const res = await call<{ code: string; playerId: string; token: string; chat: ChatMessage[] }>('room:create', { name, solo, settings, key: dailyKey() });
     prefs.setPracticeRoom(solo ? res.code : null);
     afterJoin(res, name);
     // A shared preset's rules go on top of the host's usual settings.

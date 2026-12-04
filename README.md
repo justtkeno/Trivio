@@ -156,7 +156,7 @@ Every ruling appears in the **Rulings** tab. Any player can protest one, and the
 
   QBReader-shaped objects (`question_sanitized`, `answer_sanitized`, `set.name` …) are accepted too, as is a bare array of tossups.
 
-No question repeats within a room's session.
+No question repeats within a room's session, and the server remembers which questions each player has had (by account, or by browser for guests), so new games in any room deal fresh ones until a player has seen everything that fits their filters; then the ones seen longest ago come back first.
 
 ### Lightning round
 
