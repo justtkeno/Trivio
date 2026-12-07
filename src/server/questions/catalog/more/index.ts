@@ -13,9 +13,10 @@ import * as psychology from './psychology';
 import * as math from './math';
 import * as space from './space';
 import * as tech from './tech';
+import * as science from './science';
 
 /** More original questions, one file per category or topic: tossups plus lightning prompts. */
-const FILES: { TOSSUPS: Tossup[]; LIGHTNING: Tossup[] }[] = [literature, history, fineArts, musicals, religion, mythology, philosophy, geography, currentEvents, economics, psychology, math, space, tech];
+const FILES: { TOSSUPS: Tossup[]; LIGHTNING: Tossup[] }[] = [literature, history, fineArts, musicals, religion, mythology, philosophy, geography, currentEvents, economics, psychology, math, space, tech, science];
 
 export const MORE_TOSSUPS = FILES.flatMap((f) => f.TOSSUPS);
 export const MORE_LIGHTNING = FILES.flatMap((f) => f.LIGHTNING);
