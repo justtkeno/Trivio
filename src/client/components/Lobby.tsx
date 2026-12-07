@@ -64,7 +64,7 @@ export function Lobby({ s, fresh, onRename, onSettings, onBigInvite, onBigScreen
         <ul className="facts">
           <li>{set.mode === 'teams' ? <span className="nw">Teams of up to 4<Info term="teams" /></span> : party ? <>Party: everyone for themselves, <span className="nw">voting on topics<Info term="party" /></span></> : <span className="nw">Free-for-all<Info term="ffa" /></span>}</li>
           <li>
-            {set.powers ? <span className="nw">Powers {set.powerValue}<Info term="power" /></span> : 'No powers'} · <span className="nw">{set.tenValue} per tossup<Info term="tossup" /></span> · {set.negs ? <span className="nw">negs {set.negValue}<Info term="neg" /></span> : 'no negs'}
+            <span className="nw">{set.tenValue} per correct tossup<Info term="tossup" /></span> · wrong answers 0
             {set.bounty && <> · <span className="nw">bounty tossups<Info term="bounty" /></span></>}
           </li>
           <li>{set.bonuses ? <>Bonuses on <span className="nw">({set.bonusSeconds}s per part)<Info term="bonus" /></span></> : 'Tossups only, no bonuses'}</li>

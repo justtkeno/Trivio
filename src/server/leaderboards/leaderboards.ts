@@ -43,10 +43,10 @@ export function periodStart(period: BoardPeriod, now = new Date()): string | nul
   return null;
 }
 
-/** Best first. Wins: fewer games breaks a tie. Correct: more powers. Daily: fewer days played. */
+/** Best first. Wins: fewer games breaks a tie. Correct: ties share a place. Daily: fewer days played. */
 const ORDER: Record<BoardKind, (a: Row, b: Row) => number> = {
   wins: (a, b) => b.value - a.value || a.extra - b.extra,
-  correct: (a, b) => b.value - a.value || b.extra - a.extra,
+  correct: (a, b) => b.value - a.value,
   daily: (a, b) => b.value - a.value || a.extra - b.extra,
 };
 
@@ -99,7 +99,7 @@ export class Leaderboards {
       rows = (await this.src.dailyTotals(from)).map((t) => ({ userId: t.playerKey.slice(2), value: t.points, extra: t.days }));
     } else {
       const totals = await this.src.gameTotals(from == null ? null : easternMidnight(from));
-      rows = totals.map((t) => (board === 'wins' ? { userId: t.userId, value: t.wins, extra: t.versus } : { userId: t.userId, value: t.correct, extra: t.powers }));
+      rows = totals.map((t) => (board === 'wins' ? { userId: t.userId, value: t.wins, extra: t.versus } : { userId: t.userId, value: t.correct, extra: 0 }));
     }
     rows = rows.filter((r) => r.value > 0);
     const people = await this.src.people(rows.map((r) => r.userId));

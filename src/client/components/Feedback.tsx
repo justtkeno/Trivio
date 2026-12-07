@@ -3,7 +3,7 @@ import type { PublicState, Ruling } from '../../shared/types';
 import { play, type Cue } from '../sounds';
 import { colorFor, vibrate } from './util';
 
-type Tone = 'power' | 'correct' | 'neg' | 'wrong' | 'prompt';
+type Tone = 'correct' | 'wrong' | 'prompt';
 interface Flash { id: number; tone: Tone; label: string; sub?: string }
 
 /**
@@ -45,8 +45,7 @@ export function useFeedback(s: PublicState): Flash | null {
       const sub = flipped ? 'Protest upheld — score updated' : fixed;
       const pts = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0');
       if (r.type === 'bonus') show(r.correct ? 'correct' : 'wrong', `${who}${pts(r.points)}`, sub);
-      else if (r.correct) show(r.kind === 'power' ? 'power' : 'correct', `${who}${pts(r.points)}`, sub ?? (r.kind === 'power' ? 'Power' : undefined));
-      else show(r.kind === 'neg' ? 'neg' : 'wrong', `${who}${pts(r.points)}`, sub);
+      else show(r.correct ? 'correct' : 'wrong', `${who}${pts(r.points)}`, sub);
     }
   }, [s.rulings]);
 
@@ -119,21 +118,20 @@ export function BuzzFlash({ flash }: { flash: BuzzFlashT | null }) {
 
 interface Achievement { id: number; icon: string; text: string }
 
-/** Small badge pop-ups for this player's milestones: first power, and tossup streaks. */
+/** Small badge pop-ups for this player's milestones: tossup streaks. */
 export function useAchievements(s: PublicState): Achievement | null {
   const [cur, setCur] = useState<Achievement | null>(null);
   const me = s.players.find((p) => p.id === s.you);
-  const prev = useRef<{ powers: number; streak: number } | null>(null);
+  const prev = useRef<{ streak: number } | null>(null);
   const counter = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => {
     if (!me) return;
     const before = prev.current;
-    prev.current = { powers: me.stats.powers, streak: me.streak };
+    prev.current = { streak: me.streak };
     if (!before) return;
     let a: Omit<Achievement, 'id'> | null = null;
-    if (before.powers === 0 && me.stats.powers === 1) a = { icon: '✦', text: 'First power' };
-    else if (me.streak > before.streak && [3, 5, 7, 10, 15].includes(me.streak)) a = { icon: '✦', text: `${me.streak} in a row` };
+    if (me.streak > before.streak && [3, 5, 7, 10, 15].includes(me.streak)) a = { icon: '✦', text: `${me.streak} in a row` };
     if (!a) return;
     const shown = a;
     // Let the correct-answer flash play first.
@@ -144,7 +142,7 @@ export function useAchievements(s: PublicState): Achievement | null {
       timer.current = setTimeout(() => setCur(null), 2600);
     }, 900);
     return () => clearTimeout(t);
-  }, [me?.stats.powers, me?.streak]);
+  }, [me?.streak]);
   useEffect(() => () => clearTimeout(timer.current), []);
   return cur;
 }

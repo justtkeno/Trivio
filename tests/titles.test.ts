@@ -18,7 +18,7 @@ describe('title rules', () => {
 
   it('offers granted titles first, then one per earned badge, and resolves only titles still owned', () => {
     const opts = titleOptions(['special:developer', 'custom:Founder'], new Set(['debut', 'firstPower']));
-    expect(opts.map((o) => `${o.from}:${o.name}`)).toEqual(['special:Developer', 'custom:Founder', 'level:Rookie', 'badge:Debut', 'badge:First power']);
+    expect(opts.map((o) => `${o.from}:${o.name}`)).toEqual(['special:Developer', 'custom:Founder', 'level:Rookie', 'badge:Debut', 'badge:First get']);
     // Level titles open up as the level is reached.
     expect(titleOptions([], new Set(), 12).filter((o) => o.from === 'level').map((o) => o.name)).toEqual(['Rookie', 'Buzzer', 'Scholar']);
     expect(titleName('level:10', [], new Set(), 9)).toBeNull();

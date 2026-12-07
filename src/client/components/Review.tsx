@@ -26,14 +26,13 @@ export function Review({ s, onClose }: { s: PublicState; onClose: () => void }) 
                   {q.words.map((w, i) => (
                     <span key={i}>
                       {q.buzzes.filter((b) => b.wordIndex === i).map((b, j) => <span key={j} className={`marker m-${b.result}`}>{b.playerName} {resultLabel[b.result]}</span>)}
-                      {q.powerIndex === i && <span className="pmark">(*)</span>}
-                      <span className={q.powerIndex !== null && i < q.powerIndex ? 'power' : ''}>{w}</span>{' '}
+                      <span>{w}</span>{' '}
                     </span>
                   ))}
                   {q.buzzes.filter((b) => b.wordIndex >= q.words.length).map((b, j) => <span key={`e${j}`} className={`marker m-${b.result}`}>{b.playerName} {resultLabel[b.result]}</span>)}
                 </p>
                 <div className="answer"><span className="label">ANSWER</span> <span dangerouslySetInnerHTML={{ __html: q.answerHtml }} /></div>
-                {q.buzzes.length > 0 && <BuzzMap buzzes={q.buzzes} totalWords={q.words.length} powerIndex={q.powerIndex} order={s.players.map((p) => p.id)} />}
+                {q.buzzes.length > 0 && <BuzzMap buzzes={q.buzzes} totalWords={q.words.length} order={s.players.map((p) => p.id)} />}
                 {q.buzzes.length > 0 && (
                   <ul className="buzz-list">
                     {q.buzzes.map((b, i) => <li key={i}>{b.playerName} at word {b.wordIndex} of {q.words.length}: “{b.given || '—'}” → {resultLabel[b.result]}</li>)}

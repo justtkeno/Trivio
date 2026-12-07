@@ -71,16 +71,14 @@ export function Summary({ s }: { s: PublicState }) {
 
       <table className="stats">
         <thead>
-          <tr><th>Player</th><th className="num">Pts</th><th className="num">15</th><th className="num">10</th><th className="num">−5</th><th className="num">Heard</th><th className="num" title="Points per tossup heard">PPTH</th><th className="num" title="Average share of the question read before correct buzzes (lower = earlier)">Buzz depth</th></tr>
+          <tr><th>Player</th><th className="num">Pts</th><th className="num">Correct</th><th className="num">Heard</th><th className="num" title="Points per tossup heard">PPTH</th><th className="num" title="Average share of the question read before correct buzzes (lower = earlier)">Buzz depth</th></tr>
         </thead>
         <tbody>
           {players.map((p) => (
             <tr key={p.id} className={p.id === focus ? 'sel' : ''} onClick={() => setFocus(p.id)}>
               <td>{p.name}</td>
               <td className="num">{p.stats.points}</td>
-              <td className="num">{p.stats.powers}</td>
               <td className="num">{p.stats.tens}</td>
-              <td className="num">{p.stats.negs}</td>
               <td className="num">{p.stats.heard}</td>
               <td className="num">{p.stats.heard ? (p.stats.points / p.stats.heard).toFixed(2) : '—'}</td>
               <td className="num">{fmtPct(p.stats.avgCorrectDepth)}</td>
@@ -93,12 +91,12 @@ export function Summary({ s }: { s: PublicState }) {
         <>
           <h3>Categories — {fp.name}</h3>
           <table className="stats">
-            <thead><tr><th>Category</th><th className="num">Heard</th><th className="num">15</th><th className="num">10</th><th className="num">−5</th><th className="num">Pts</th><th className="num">Conversion</th></tr></thead>
+            <thead><tr><th>Category</th><th className="num">Heard</th><th className="num">Correct</th><th className="num">Pts</th><th className="num">Conversion</th></tr></thead>
             <tbody>
               {Object.entries(fp.stats.categories).sort((a, b) => b[1].heard - a[1].heard).map(([c, st]) => (
                 <tr key={c}>
-                  <td>{c}</td><td className="num">{st.heard}</td><td className="num">{st.powers}</td><td className="num">{st.tens}</td><td className="num">{st.negs}</td><td className="num">{st.points}</td>
-                  <td className="num">{st.heard ? fmtPct((st.powers + st.tens) / st.heard) : '—'}</td>
+                  <td>{c}</td><td className="num">{st.heard}</td><td className="num">{st.tens}</td><td className="num">{st.points}</td>
+                  <td className="num">{st.heard ? fmtPct(st.tens / st.heard) : '—'}</td>
                 </tr>
               ))}
             </tbody>

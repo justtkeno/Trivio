@@ -43,7 +43,7 @@ export function toast(msg: string) {
 }
 
 export const resultLabel: Record<BuzzMarker['result'], string> = {
-  power: '15', ten: '10', neg: '−5', zero: '0', pending: '…', prompt: '?',
+  power: '15', ten: '10', neg: '−5', zero: '0', pending: '…', prompt: '?', // power and neg: only in rooms restored from before they were removed
 };
 
 export const fmtPct = (x: number | null) => (x === null ? '—' : `${Math.round(x * 100)}%`);

@@ -53,7 +53,7 @@ export function Spectate({ code }: { code: string }) {
   const teams = s.settings.mode === 'teams';
   const rows = teams
     ? [...s.teams].sort((a, b) => b.points - a.points).map((t) => ({ id: t.id, name: t.name, pts: t.points, streak: 0, sub: t.playerIds.map((id) => s.players.find((p) => p.id === id)?.name).filter(Boolean).join(', ') }))
-    : s.players.filter((p) => p.id !== s.readerId).sort((a, b) => b.stats.points - a.stats.points).map((p) => ({ id: p.id, name: p.name, pts: p.stats.points, streak: p.streak, sub: `${p.stats.powers}/${p.stats.tens}/${p.stats.negs}` }));
+    : s.players.filter((p) => p.id !== s.readerId).sort((a, b) => b.stats.points - a.stats.points).map((p) => ({ id: p.id, name: p.name, pts: p.stats.points, streak: p.streak, sub: `${p.stats.tens} correct` }));
   const live = s.phase !== 'lobby' && s.phase !== 'gameOver';
 
   return (

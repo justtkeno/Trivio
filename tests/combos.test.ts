@@ -63,7 +63,7 @@ async function play(c: Combo): Promise<string[]> {
   if (c.bots) botsFor(room).add(host, 'medium');
   if (c.source === 'upload') room.upload(host, PACKET);
   room.updateSettings(host, {
-    wpm: 800, topicVote: c.vote, bonuses: c.bonuses, bounty: c.bounty, powers: c.scoring, negs: c.scoring,
+    wpm: 800, topicVote: c.vote, bonuses: c.bonuses, bounty: c.bounty, tenValue: c.scoring ? 10 : 20,
     gameLength: c.length, source: c.source,
     filters: { categories: c.filter === 'categories' ? ['History', 'Science'] : [], subcategories: [], difficulties: [], topics: c.filter === 'topic' ? ['space', 'memes'] : [] },
   });
@@ -142,10 +142,9 @@ async function play(c: Combo): Promise<string[]> {
   for (const [num, rs] of byTossup) {
     if (rs.filter((r) => r.points > 0).length > 1) problems.push(`tossup ${num}: more than one answer scored`);
     for (const r of rs) {
-      if (!c.scoring && r.kind === 'power') problems.push('a power with powers off');
-      if (!c.scoring && r.points < 0) problems.push('a neg with negs off');
-      if (r.points > 0 && !r.bounty && ![s.settings.powerValue, s.settings.tenValue].includes(r.points)) problems.push(`odd tossup points ${r.points}`);
-      if (r.points > 0 && r.bounty && ![s.settings.powerValue * 2, s.settings.tenValue * 2].includes(r.points)) problems.push(`odd bounty points ${r.points}`);
+      if (r.kind === 'power' || r.kind === 'neg') problems.push(`a ${r.kind}: they no longer exist`);
+      if (r.points < 0) problems.push('a wrong answer that cost points');
+      if (r.points > 0 && r.points !== s.settings.tenValue * (r.bounty ? 2 : 1)) problems.push(`odd tossup points ${r.points}`);
     }
   }
   room.dispose();

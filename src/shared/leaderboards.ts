@@ -33,7 +33,7 @@ export interface BoardEntry {
   title?: string;
   /** Wins, correct answers, or daily points. */
   value: number;
-  /** Wins: games against people. Correct: powers. Daily: days played. */
+  /** Wins: games against people. Correct: 0 (unused). Daily: days played. */
   extra: number;
 }
 

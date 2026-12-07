@@ -22,7 +22,7 @@ const SECTIONS: { title: string; items: Faq[] }[] = [
   {
     title: 'Scoring and answers',
     items: [
-      { q: 'How does scoring work?', a: <>A correct buzz is usually 10 points, or 15 if you buzz before the (*) in the question (a <b>power</b>). A wrong buzz before the question finishes is a <b>neg</b>, usually −5. The host can change all of these.</> },
+      { q: 'How does scoring work?', a: <>A correct buzz is 10 points (the host can change that) and a wrong one is 0. Everyone gets one buzz per question, and the earliest right answer takes the points. With <b>bonuses</b> on, getting a tossup also earns a bonus question.</> },
       { q: 'Why was my answer marked wrong?', a: <>When the question ends, the card under it says what you typed and why it missed: it didn’t match, it needed more detail (a <b>prompt</b>), or it was on the do-not-accept list. It also shows every answer that would have counted.</> },
       { q: 'I think my answer was right. What can I do?', a: <>Open the <b>Rulings</b> tab and tap <b>Protest</b> on that answer. The host (or reader) decides, and if they agree the scores update straight away. Protests aren’t available in the daily challenge or survival, where every answer is checked the same way for everyone.</> },
       { q: 'What happens when two people buzz at nearly the same time?', a: <>Whoever had seen fewer words gets it, even if their buzz arrived a split second later on a slower connection.</> },

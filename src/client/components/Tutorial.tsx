@@ -22,7 +22,7 @@ const CARDS: { title: string; body: string; art: JSX.Element | null }[] = [
   },
   {
     title: 'How scoring works',
-    body: 'Right before the (*) mark is a power: 15 points. Right after it: 10. Wrong before the question finishes is a neg: −5. Wrong after it ends costs nothing. One buzz each per question.',
+    body: 'A right answer is 10 points. A wrong answer costs nothing, but you only get one buzz per question, so be sure. Earlier buzzes win the race.',
     art: <ScoreArt />,
   },
   {
@@ -110,12 +110,11 @@ export function Tutorial({ onClose, onPlay }: { onClose: () => void; onPlay?: ()
 
 // ---------- the practice tossup ----------
 
-const PRACTICE_TEXT = 'This planet’s two small moons, Phobos and Deimos, are named for sons of a war god. Its Olympus Mons is the tallest volcano in the solar system. Rovers named Curiosity and Perseverance have explored its (*) dusty surface, reddened by iron oxide. For 10 points, name this fourth planet from the Sun, often called the Red Planet.';
-const WORDS = PRACTICE_TEXT.replace(' (*)', '').split(' ');
-const POWER = PRACTICE_TEXT.split(' ').indexOf('(*)'); // words before the power mark
+const PRACTICE_TEXT = 'This planet’s two small moons, Phobos and Deimos, are named for sons of a war god. Its Olympus Mons is the tallest volcano in the solar system. Rovers named Curiosity and Perseverance have explored its dusty surface, reddened by iron oxide. For 10 points, name this fourth planet from the Sun, often called the Red Planet.';
+const WORDS = PRACTICE_TEXT.split(' ');
 const WORD_MS = 330;
-/** Where the reading pauses to nudge a player who hasn't buzzed yet (a few words before the power mark). */
-const NUDGE_AT = POWER - 3;
+/** Where the reading pauses to nudge a player who hasn't buzzed yet (a few words into the giveaway-ish clues). */
+const NUDGE_AT = WORDS.indexOf('dusty') - 3;
 
 /** Lenient check for the practice answer: "mars", "planet mars", or one typo away. */
 function isMars(raw: string) {
@@ -132,7 +131,7 @@ function editDistance(a: string, b: string) {
 }
 
 type Phase = 'reading' | 'nudge' | 'answering' | 'result';
-type Result = { kind: 'power' | 'ten' | 'neg' | 'zero' | 'none'; given: string; at: number };
+type Result = { kind: 'ten' | 'zero' | 'none'; given: string; at: number };
 
 function Practice({ onDone }: { onDone: () => void }) {
   const [shown, setShown] = useState(0);
@@ -175,14 +174,14 @@ function Practice({ onDone }: { onDone: () => void }) {
   const submit = () => {
     if (phase !== 'answering') return;
     const right = isMars(answer);
-    const kind = right ? (shown <= POWER ? 'power' : 'ten') : shown < WORDS.length ? 'neg' : 'zero';
+    const kind = right ? 'ten' : 'zero';
     setResult({ kind, given: answer.trim(), at: shown });
     setPhase('result');
   };
   const again = () => { setShown(0); setPhase('reading'); setNudged(false); setAnswer(''); setResult(null); };
 
   const ended = phase === 'result';
-  const hint = phase === 'nudge' ? 'Know it? Tap BUZZ now. Buzzing this early, before the power mark, scores 15.'
+  const hint = phase === 'nudge' ? 'Know it? Tap BUZZ now. Buzzing early beats everyone else to it.'
     : phase === 'answering' ? 'Reading has stopped. Type your answer and press Enter.'
     : phase === 'reading' && shown < 8 ? 'Words appear as they’re read. The first clues are the hardest.'
     : phase === 'reading' ? 'Buzz whenever you know it.'
@@ -196,8 +195,7 @@ function Practice({ onDone }: { onDone: () => void }) {
         <p className="qtext">
           {(ended ? WORDS : WORDS.slice(0, shown)).map((w, i) => (
             <span key={i}>
-              {ended && i === POWER && <span className="pmark">(*)</span>}
-              <span className={ended && i < POWER ? 'power' : ''}>{w}</span>{' '}
+              <span>{w}</span>{' '}
             </span>
           ))}
           {!ended && <span className="caret" />}
@@ -222,12 +220,10 @@ function Practice({ onDone }: { onDone: () => void }) {
       )}
       {ended && result && (
         <div ref={resultRef} className={`tut-result r-${result.kind}`} role="status">
-          <b>{{ power: 'Power! +15', ten: 'Correct! +10', neg: 'Neg: −5', zero: 'Not quite: 0', none: 'Time’s up' }[result.kind]}</b>
+          <b>{{ ten: 'Correct! +10', zero: 'Not quite: 0', none: 'Time’s up' }[result.kind]}</b>
           <span>
-            {result.kind === 'power' && ' You buzzed before the (*), so it’s worth extra. Bold text is the power zone.'}
-            {result.kind === 'ten' && ' You got it after the (*). Buzz before it, while the text is still bold, for 15.'}
-            {result.kind === 'neg' && ` “${result.given || '(blank)'}” wasn’t it, and wrong answers before the question ends cost 5 points.`}
-            {result.kind === 'zero' && ` “${result.given || '(blank)'}” wasn’t it. The question had finished, so it costs nothing.`}
+            {result.kind === 'ten' && ` You got it ${Math.round((result.at / WORDS.length) * 100)}% of the way in. In a real game, the earliest right answer gets the points.`}
+            {result.kind === 'zero' && ` “${result.given || '(blank)'}” wasn’t it. Wrong answers cost nothing, but that was your one buzz.`}
             {result.kind === 'none' && ' Nobody buzzed. In a real game the answer is shown and the next tossup starts.'}
           </span>
           <div className="row gap">
@@ -265,13 +261,12 @@ function BuzzArt() {
 function ScoreArt() {
   return (
     <svg viewBox="0 0 160 86">
-      <rect x="10" y="40" width="140" height="8" rx="4" className="ta-faint-fill" />
-      <rect x="10" y="40" width="84" height="8" rx="4" className="ta-power-fill" />
-      <path d="M94 32v24" className="ta-power" />
-      <text x="94" y="26" textAnchor="middle" className="ta-small ta-power-text">(*)</text>
-      <text x="52" y="70" textAnchor="middle" className="ta-small">15</text>
-      <text x="122" y="70" textAnchor="middle" className="ta-small">10</text>
-      <text x="80" y="84" textAnchor="middle" className="ta-tiny">wrong before the end: −5</text>
+      <rect x="18" y="18" width="56" height="40" rx="8" className="ta-accent-fill" />
+      <text x="46" y="43" textAnchor="middle" className="ta-label">+10</text>
+      <text x="46" y="74" textAnchor="middle" className="ta-small">right</text>
+      <rect x="86" y="18" width="56" height="40" rx="8" className="ta-faint-fill" />
+      <text x="114" y="43" textAnchor="middle" className="ta-small">0</text>
+      <text x="114" y="74" textAnchor="middle" className="ta-small">wrong</text>
     </svg>
   );
 }

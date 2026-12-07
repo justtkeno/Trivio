@@ -18,8 +18,8 @@ export function xpParts(g: GameRecord): XpPart[] {
   const parts: XpPart[] = [];
   const add = (label: string, xp: number) => { if (xp > 0) parts.push({ label, xp: Math.round(xp) }); };
   add('Tossups played', heard * 2);
-  add('Powers', (g.powers ?? 0) * 6);
-  add('Tens', (g.tens ?? 0) * 4);
+  add('Correct answers', (g.tens ?? 0) * 4);
+  add('Powers (older games)', (g.powers ?? 0) * 6); // only games from before powers were removed
   add('Bonuses', Math.floor((g.bonusPoints ?? 0) / 10));
   if (g.sides >= 2 && !g.abandoned) {
     if (g.rank === 1) add('Win', 25 * share);
