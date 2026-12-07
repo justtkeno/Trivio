@@ -96,6 +96,8 @@ export const TOSSUPS: Tossup[] = [
     'The <b><u>Walking Dead</u></b>'),
   T(45, `In this show, surgeon Cristina Yang calls Meredith her "person." It is set at Seattle Grace Hospital. Created by Shonda Rhimes in (*) 2005, this medical drama follows surgical interns, led by Meredith, and is the longest-running scripted primetime show on ABC. For 10 points, name this show.`,
     '<b><u>Grey\'s Anatomy</u></b>'),
+  T(46, `In this show, a character keeps a running list of "Dundies" award winners and another hides a coworker's stapler in Jell-O. Adapted from a British series by Ricky Gervais, it is filmed like a documentary. (*) It follows the staff of the Scranton branch of the paper company Dunder Mifflin, led by the awkward regional manager Michael Scott, played by Steve Carell. For 10 points, name this NBC sitcom.`,
+    'The <b><u>Office</u></b> [or The <b><u>Office</u></b> (US)]'),
 ];
 
 export const LIGHTNING: Tossup[] = [
