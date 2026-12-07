@@ -16,8 +16,6 @@ export const TOSSUPS: Tossup[] = [
     '<b><u>Toy Story</u></b>', 2),
   T(4, MO, `Bernard Herrmann scored this film for strings alone, including shrieking violins in its most famous scene. It was based on a Robert Bloch novel inspired by the murderer Ed Gein, and its director bought up copies of that novel to keep the twist secret and barred latecomers from screenings. (*) Its heroine, Marion Crane, steals $40,000 and is stabbed in a shower at a roadside motel run by the taxidermy hobbyist Norman Bates. For 10 points, name this 1960 Alfred Hitchcock thriller.`,
     '<b><u>Psycho</u></b>', 3),
-  T(5, MO, `This director's film Ikiru follows a dying bureaucrat who pushes to build a children's park. His late epic Ran moved King Lear to feudal Japan, as his earlier Throne of Blood did with Macbeth. His film in which four witnesses give conflicting accounts of a killing in a forest won the Golden Lion at Venice, (*) and his film about villagers who hire warriors to defend their harvest from bandits was remade as The Magnificent Seven. For 10 points, name this Japanese director of Rashomon and Seven Samurai.`,
-    'Akira <b><u>Kurosawa</u></b>', 4),
 
   // Music
   T(6, MU, `This performer first showed off the moonwalk on a 1983 television special for Motown's 25th anniversary, while singing "Billie Jean." As a child he sang lead in a family group with his brothers whose hits included "ABC" and "I Want You Back." (*) His 1982 album produced with Quincy Jones, which includes "Beat It," is often called the best-selling album of all time, and its title track's video features dancing zombies. For 10 points, name this "King of Pop" who recorded Thriller.`,

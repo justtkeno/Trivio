@@ -80,7 +80,6 @@ export const LIGHTNING: Tossup[] = [
   L(8, M, 'Which Hindu god, the destroyer, is shown dancing as Nataraja?', '<b><u>Shiva</u></b> [or <b><u>Siva</u></b>]', 2),
   L(9, M, 'Which Greek king stood in water that drained away whenever he bent to drink?', '<b><u>Tantalus</u></b>', 3),
   L(10, M, 'Which Egyptian goddess, shown as a cat, was worshipped at Bubastis?', '<b><u>Bastet</u></b> [or <b><u>Bast</u></b>]', 3),
-  L(11, M, 'Which Hindu goddess of wealth and good fortune is the wife of Vishnu?', '<b><u>Lakshmi</u></b> [or <b><u>Laxmi</u></b>; or <b><u>Sri</u></b>]', 3),
   L(12, M, 'In Japanese folklore, which boy born from a peach fights ogres with a dog, a monkey and a pheasant?', '<b><u>Momotarō</u></b> [or <b><u>Momotaro</u></b>; or <b><u>Peach Boy</u></b>]', 3),
   L(13, M, 'Which giant serpent of Norse myth encircles the world, biting its own tail?', '<b><u>Jörmungandr</u></b> [or <b><u>Jormungand</u></b>; or <b><u>Midgard Serpent</u></b>; or <b><u>World Serpent</u></b>]', 3),
   L(14, M, 'Which Egyptian goddess\'s feather was weighed against the heart of a dead person?', '<b><u>Ma\'at</u></b> [or <b><u>Maat</u></b>]', 3),

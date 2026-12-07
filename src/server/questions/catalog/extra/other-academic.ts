@@ -105,7 +105,6 @@ export const LIGHTNING: Tossup[] = [
   L(22, 'Which country\'s flag shows a green cedar tree between two red stripes?', '<b><u>Lebanon</u></b>', 3),
   L(23, 'Which African country\'s flag includes an AK-47 rifle?', '<b><u>Mozambique</u></b>', 5),
   L(24, 'Which Italian city has a famous leaning bell tower?', '<b><u>Pisa</u></b>', 1),
-  L(25, 'Which architect designed the glass pyramid at the Louvre?', 'I. M. <b><u>Pei</u></b> [or Ieoh Ming <b><u>Pei</u></b>]', 4),
   // Technology
   L(26, 'What does the file format abbreviation "PDF" stand for?', '<b><u>Portable Document Format</u></b>', 4, TECH),
   L(27, 'What does the "S" in HTTPS stand for?', '<b><u>Secure</u></b>', 4, TECH),
