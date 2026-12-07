@@ -32,7 +32,7 @@ describe('passwords', () => {
 describe('summarize', () => {
   it('totals games, counts wins only against others, and ranks subjects', () => {
     const s = summarize([game(), game({ rank: 2 }), game({ sides: 1, rank: 1 })]);
-    expect(s.totals).toMatchObject({ games: 3, competitive: 2, wins: 1, points: 300, powers: 6 });
+    expect(s.totals).toMatchObject({ games: 3, competitive: 2, wins: 1, points: 300, correct: 27 }); // old powers count as correct
     expect(s.totals.avgCorrectDepth).toBeCloseTo(0.6);
     expect(s.subjects.map((x) => x.category)).toEqual(['Science', 'History']);
     expect(s.bestSubject).toBe('Science');
@@ -459,7 +459,7 @@ describe('game results', () => {
     const room = new Room('TEST', io, { qbreader: provider() });
     const ann = room.join('Ann', undefined, { id: 'acct-ann', username: 'ann' }).playerId;
     room.join('Guest');
-    room.updateSettings(ann, { wpm: 600, powers: true, negs: true });
+    room.updateSettings(ann, { wpm: 600 });
     room.start(ann);
     await vi.advanceTimersByTimeAsync(0);
     while ((room.s.tossup?.revealed ?? 0) < 3) await vi.advanceTimersByTimeAsync(20);
@@ -470,8 +470,8 @@ describe('game results', () => {
     room.end(ann); // ending twice doesn't double-count
     expect(records).toHaveLength(1);
     expect(records[0].accountId).toBe('acct-ann');
-    expect(records[0].game).toMatchObject({ sides: 2, rank: 1, points: 15, powers: 1, heard: 1 });
-    expect(records[0].game.categories.Science).toMatchObject({ heard: 1, powers: 1 });
+    expect(records[0].game).toMatchObject({ sides: 2, rank: 1, points: 10, powers: 0, tens: 1, negs: 0, heard: 1 });
+    expect(records[0].game.categories.Science).toMatchObject({ heard: 1, tens: 1 });
     expect(records[0].game.standings[0]).toMatchObject({ name: 'Ann', you: true });
     expect(room.snapshot(ann).players.find((p) => p.id === ann)?.username).toBe('ann');
   });
@@ -636,7 +636,7 @@ describe('friends API', () => {
 describe('badges', () => {
   it('awards badges from games and daily results, with progress on the rest', async () => {
     const { badgesFor } = await import('../src/shared/profile');
-    const games = [game({ points: 120, powers: 3, tens: 4, negs: 0, tossups: 12, correctDepthSum: 7 * 0.35 }), game({ rank: 1 })];
+    const games = [game({ points: 120, powers: 3, tens: 4, negs: 0, buzzes: 7, tossups: 12, correctDepthSum: 7 * 0.35 }), game({ rank: 1 })];
     const s = summarize(games);
     const daily = { played: 8, wins: 1, podiums: 2, bestRank: 1, bestScore: 150, avgPoints: 80, streak: 2, longestStreak: 7, leadingToday: false, perfect: 0, recent: [] };
     const by = Object.fromEntries(badgesFor({ games, p: { ...s, daily } }).map((b) => [b.id, b]));
@@ -650,7 +650,16 @@ describe('badges', () => {
     expect(by.dailyWeek.earned).toBe(true);
     expect(by.dailyPerfect.earned).toBe(false);
     expect(by.regular).toEqual({ id: 'regular', earned: false, have: 2, need: 25 });
-    expect(by.powerHungry).toMatchObject({ earned: false, have: 5, need: 50 });
+    expect(by.powerHungry).toMatchObject({ earned: false, have: 16, need: 50 }); // correct answers, old powers included
+  });
+
+  it('clean sheet: no wrong answers now, no negs in games saved before they were removed', async () => {
+    const { badgesFor } = await import('../src/shared/profile');
+    const clean = (g: GameRecord) => badgesFor({ games: [g], p: summarize([g]) }).find((b) => b.id === 'clean')!.earned;
+    const base = { powers: 0, tens: 6, negs: 0, tossups: 12 };
+    expect(clean(game({ ...base, buzzes: 6 }))).toBe(true);
+    expect(clean(game({ ...base, buzzes: 8 }))).toBe(false);
+    expect(clean(game({ ...base, buzzes: 8, at: Date.parse('2026-11-01T12:00:00Z') }))).toBe(true);
   });
 
   it('keeps only known pinned stats, once each, at most three', async () => {

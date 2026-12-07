@@ -104,7 +104,7 @@ describe('daily room', () => {
     while ((room.s.tossup?.revealed ?? 0) < 2) await vi.advanceTimersByTimeAsync(20);
     room.buzz(me, 2);
     await waitFor(room, 'buzz');
-    room.submitAnswer(me, 'answer1'); // power
+    room.submitAnswer(me, 'answer1'); // right
     for (const n of [2, 3]) {
       room.next(me);
       await waitFor(room, 'reading');
@@ -113,14 +113,14 @@ describe('daily room', () => {
         while ((room.s.tossup?.revealed ?? 0) < 3) await vi.advanceTimersByTimeAsync(20);
         room.buzz(me, 3);
         await waitFor(room, 'buzz');
-        room.submitAnswer(me, 'wrong'); // neg
+        room.submitAnswer(me, 'wrong'); // wrong, costs nothing
       }
       await waitFor(room, 'tossupEnd');
     }
     room.next(me); // after the last one: game over
     expect(room.s.phase).toBe('gameOver');
     expect(done).toHaveLength(1);
-    expect(done[0]).toMatchObject({ marks: 'PN-', points: 10, powers: 1, negs: 1 });
+    expect(done[0]).toMatchObject({ marks: 'TZ-', points: 10, powers: 0, tens: 1, negs: 0 });
     expect(() => room.start(me)).toThrow('played today');
   });
 

@@ -44,15 +44,15 @@ describe('survival room', () => {
   };
   const lives = (room: Room) => room.snapshot(null).survival!.lives;
 
-  it('takes a life for a neg, a dead tossup and a wrong answer at the end, but not for a correct one', async () => {
+  it('takes a life for a wrong answer and a dead tossup, but not for a correct one', async () => {
     const { room, me, done } = startRun();
     expect(lives(room)).toBe(3);
-    await buzzAt(room, me, 2, 'answer1'); // power
+    await buzzAt(room, me, 2, 'answer1'); // right
     expect(room.s.phase).toBe('tossupEnd');
     expect(lives(room)).toBe(3);
 
     room.next(me);
-    await buzzAt(room, me, 3, 'nope'); // neg
+    await buzzAt(room, me, 3, 'nope'); // wrong
     expect(room.s.phase).toBe('tossupEnd');
     expect(lives(room)).toBe(2);
 
@@ -63,14 +63,14 @@ describe('survival room', () => {
     expect(done).toHaveLength(0);
 
     room.next(me);
-    await buzzAt(room, me, 8, 'answer4'); // after the end: a ten
+    await buzzAt(room, me, 8, 'answer4'); // right, after the end
     room.next(me);
-    await buzzAt(room, me, 8, 'wrong'); // wrong at the end, no neg: last life
+    await buzzAt(room, me, 8, 'wrong'); // wrong at the end: last life
     expect(room.s.phase).toBe('tossupEnd');
     const snap = room.snapshot(me).survival!;
-    expect(snap).toMatchObject({ lives: 0, done: true, tossups: 5, correct: 2, marks: 'PN-TZ' });
+    expect(snap).toMatchObject({ lives: 0, done: true, tossups: 5, correct: 2, marks: 'TZ-TZ' });
     expect(done).toHaveLength(1);
-    expect(done[0]).toMatchObject({ tossups: 5, correct: 2, powers: 1, tens: 1, negs: 1, points: 15 + 10 - 5, marks: 'PN-TZ', playerKey: 'g:abcdef123456' });
+    expect(done[0]).toMatchObject({ tossups: 5, correct: 2, powers: 0, tens: 2, negs: 0, points: 20, marks: 'TZ-TZ', playerKey: 'g:abcdef123456' });
 
     // The answer stays up until they move on; then the results.
     room.next(me);

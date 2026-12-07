@@ -34,8 +34,7 @@ async function setup(players = ['Ann', 'Bob'], mode: 'ffa' | 'teams' = 'ffa') {
   const room = new Room('TEST', io, { qbreader: fakeProvider() });
   const ids = players.map((n) => room.join(n).playerId);
   if (mode === 'teams') room.updateSettings(ids[0], { mode: 'teams', bonuses: true });
-  // Standard quiz bowl scoring (a new room has powers and negs off).
-  room.updateSettings(ids[0], { wpm: 600, powers: true, negs: true });
+  room.updateSettings(ids[0], { wpm: 600 });
   room.start(ids[0]);
   await flush();
   return { room, ids };
@@ -45,7 +44,7 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
 describe('tossup flow', () => {
-  it('awards a power for a correct early buzz', async () => {
+  it('awards the tossup value for a correct early buzz (no powers)', async () => {
     const { room, ids } = await setup();
     await readTo(room, 3);
     room.buzz(ids[0], 3);
@@ -53,10 +52,10 @@ describe('tossup flow', () => {
     expect(room.s.phase).toBe('buzz');
     room.submitAnswer(ids[0], 'mitochondria');
     expect(room.s.phase).toBe('tossupEnd');
-    expect(room.s.rulings[0]).toMatchObject({ kind: 'power', points: 15 });
+    expect(room.s.rulings[0]).toMatchObject({ kind: 'ten', points: 10 });
   });
 
-  it('pauses reading during a buzz and resumes after a neg', async () => {
+  it('pauses reading during a buzz and resumes after a wrong answer, which costs nothing', async () => {
     const { room, ids } = await setup();
     await readTo(room, 6);
     room.buzz(ids[0], 6);
@@ -65,7 +64,7 @@ describe('tossup flow', () => {
     await vi.advanceTimersByTimeAsync(2000);
     expect(room.s.tossup!.revealed).toBe(before);
     room.submitAnswer(ids[0], 'golgi');
-    expect(room.s.rulings[0]).toMatchObject({ kind: 'neg', points: -5 });
+    expect(room.s.rulings[0]).toMatchObject({ kind: 'zero', points: 0 });
     expect(room.s.phase).toBe('reading');
     expect(() => room.buzz(ids[0], 7)).toThrow(/already buzzed/);
     await vi.advanceTimersByTimeAsync(1500);
@@ -305,7 +304,7 @@ describe('teams and bonuses', () => {
     const snap = room.snapshot(ids[0]);
     const tb = snap.teams.find((t) => t.id === teamB.id)!;
     expect(tb).toMatchObject({ points: 30, bonusPoints: 20, bonusesHeard: 1 });
-    expect(snap.teams.find((t) => t.id === teamA.id)!.points).toBe(-5);
+    expect(snap.teams.find((t) => t.id === teamA.id)!.points).toBe(0);
   });
 });
 
@@ -313,7 +312,6 @@ describe('reader seat', () => {
   it('hides text from players, shows it to the reader, and lets the reader rule', async () => {
     const room = new Room('TEST', io, { qbreader: fakeProvider() });
     const host = room.join('Host').playerId;
-    room.updateSettings(host, { powers: true });
     const reader = room.join('Reader').playerId;
     room.setReader(reader, reader);
     room.start(reader);
@@ -334,7 +332,7 @@ describe('reader seat', () => {
     expect(room.s.buzz!.awaiting).toBeTruthy();
     expect(() => room.rule(host === room.s.hostId ? 'nobody' : host, 'correct')).toThrow();
     room.rule(reader, 'correct');
-    expect(room.s.rulings[0]).toMatchObject({ kind: 'power', points: 15 });
+    expect(room.s.rulings[0]).toMatchObject({ kind: 'ten', points: 10 });
 
     // Only the reader (or host) moves to the next question.
     const other = room.join('Other').playerId;
@@ -364,18 +362,18 @@ describe('reader seat', () => {
 });
 
 describe('protests and overrides', () => {
-  it('flips a neg to a correct answer and recomputes points', async () => {
+  it('flips a wrong answer to a correct one and recomputes points', async () => {
     const { room, ids } = await setup();
     await readTo(room, 3);
     room.buzz(ids[0], 3);
     await vi.advanceTimersByTimeAsync(TIMING.graceMs + 1);
     room.submitAnswer(ids[0], 'mitochondira typo city');
     const ruling = room.s.rulings[0];
-    expect(ruling.kind).toBe('neg');
+    expect(ruling.kind).toBe('zero');
     room.protest(ids[0], ruling.id, 'that was right');
     room.resolveProtest(ids[0], room.s.protests[0].id, true);
-    expect(room.s.rulings[0]).toMatchObject({ kind: 'power', points: 15, overridden: true });
-    expect(room.snapshot(ids[0]).players[0].stats.points).toBe(15);
+    expect(room.s.rulings[0]).toMatchObject({ kind: 'ten', points: 10, overridden: true });
+    expect(room.snapshot(ids[0]).players[0].stats.points).toBe(10);
   });
 });
 
@@ -484,7 +482,7 @@ describe('changing settings mid-match', () => {
     await vi.advanceTimersByTimeAsync(13_000); // past the old 10 s limit
     expect(room.s.phase).toBe('buzz');
     room.submitAnswer(ids[1], 'mitochondria');
-    expect(room.s.rulings[0]).toMatchObject({ kind: 'power' });
+    expect(room.s.rulings[0]).toMatchObject({ kind: 'ten' });
   });
 
   it('shortens a running clock but leaves at least a second', async () => {
@@ -515,12 +513,12 @@ describe('changing settings mid-match', () => {
   it('lists several changes in one chat note and stays quiet in the lobby', async () => {
     const room = new Room('TEST', io, { qbreader: fakeProvider() });
     const host = room.join('Ann').playerId;
-    room.updateSettings(host, { answerSeconds: 10, negs: true });
+    room.updateSettings(host, { answerSeconds: 10 });
     expect(room.s.chat.filter((m) => m.system && m.text.includes('changed'))).toHaveLength(0);
     room.start(host);
     await flush();
-    room.updateSettings(host, { negs: false, powerValue: 20, wpm: 300 });
-    expect(room.s.chat.at(-1)?.text).toBe('Ann changed reading speed to 300 wpm, negs off, power value to 20.');
+    room.updateSettings(host, { bonuses: true, tenValue: 20, wpm: 300 });
+    expect(room.s.chat.at(-1)?.text).toBe('Ann changed reading speed to 300 wpm, bonuses on, tossup value to 20.');
   });
 });
 
@@ -582,7 +580,7 @@ describe('saving and restoring', () => {
     expect(back.s.paused).toBe(true);
     expect(back.s.players.every((p) => !p.online)).toBe(true);
     expect(back.s.seenTossups.size).toBe(2);
-    expect(back.snapshot(ids[0]).players.find((p) => p.id === ids[0])!.stats.points).toBe(15);
+    expect(back.snapshot(ids[0]).players.find((p) => p.id === ids[0])!.stats.points).toBe(10);
     expect(back.join('Ann', token).playerId).toBe(ids[0]);
     back.pauseGame(ids[0], false);
     const before = back.s.tossup!.revealed;
@@ -606,7 +604,7 @@ describe('history and streaks', () => {
     expect(room.snapshot(ids[0]).players.find((p) => p.id === ids[0])!.streak).toBe(2);
     room.end(ids[0]);
     const snap = room.snapshot(ids[0]);
-    expect(snap.history.map((h) => h.totals[ids[0]])).toEqual([0, 15, 30]);
+    expect(snap.history.map((h) => h.totals[ids[0]])).toEqual([0, 10, 20]);
     expect(snap.highlights.map((h) => h.title)).toContain('Longest streak');
   });
 });

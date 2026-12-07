@@ -6,8 +6,9 @@ import {
 
 describe('presets', () => {
   it('keeps only known rules with the right types, and never an uploaded packet', () => {
-    expect(cleanPresetSettings({ wpm: 250.4, negs: 'yes', powers: false, source: 'upload', mode: 'teams', evil: 1, filters: { categories: ['Science', 3], difficulties: [2, 99, 'x'] } }))
-      .toEqual({ wpm: 250, powers: false, mode: 'teams', filters: { categories: ['Science', '3'], subcategories: [], topics: [], difficulties: [2] } });
+    // Powers and negs no longer exist: a preset saved with them just drops them.
+    expect(cleanPresetSettings({ wpm: 250.4, negs: true, powers: false, powerValue: 15, source: 'upload', mode: 'teams', evil: 1, filters: { categories: ['Science', 3], difficulties: [2, 99, 'x'] } }))
+      .toEqual({ wpm: 250, mode: 'teams', filters: { categories: ['Science', '3'], subcategories: [], topics: [], difficulties: [2] } });
     expect(presetFrom({ ...DEFAULT_SETTINGS, source: 'upload' }).source).toBe('qbreader');
   });
 
@@ -37,8 +38,13 @@ describe('presets', () => {
   });
 
   it('describes a preset in plain words', () => {
-    expect(presetSummary(DEFAULT_PRESETS.find((p) => p.id === 'tournament')!.settings)).toBe('Powers 15 · negs −5 · bonuses · 20 tossups · 220 wpm · 7s to answer');
-    expect(presetSummary(DEFAULT_PRESETS.find((p) => p.id === 'casual')!.settings)).toBe('Powers · no negs · 20 tossups · 180 wpm · 12s to answer');
+    expect(presetSummary(DEFAULT_PRESETS.find((p) => p.id === 'tournament')!.settings)).toBe('Bonuses · 20 tossups · 220 wpm · 7s to answer');
+    expect(presetSummary(DEFAULT_PRESETS.find((p) => p.id === 'casual')!.settings)).toBe('20 tossups · 180 wpm · 12s to answer');
+  });
+
+  it('no built-in preset turns bounty tossups on', () => {
+    for (const p of DEFAULT_PRESETS) expect(p.settings.bounty, p.id).toBe(false);
+    expect(DEFAULT_SETTINGS.bounty).toBe(false);
   });
 
   it('default rules undo a preset but keep the questions', () => {

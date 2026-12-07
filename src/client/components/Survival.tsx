@@ -104,7 +104,6 @@ export function SurvivalResults({ s, onPlayAgain }: { s: PublicState; onPlayAgai
   useEffect(() => { const t = setTimeout(refresh, 1500); return () => clearTimeout(t); }, [refresh]);
   const me = s.players.find((p) => p.id === s.you);
   const points = me?.stats.points ?? 0;
-  const powers = [...sv.marks].filter((m) => m === 'P').length;
   const best = status?.allTime.me;
   const isBest = !!best && sv.correct > 0 && best.correct === sv.correct && best.points === points;
   const again = async () => {
@@ -122,7 +121,7 @@ export function SurvivalResults({ s, onPlayAgain }: { s: PublicState; onPlayAgai
       <div className="daily-me">
         <div className="daily-score"><b>{sv.correct}</b> {sv.correct === 1 ? 'tossup' : 'tossups'} right</div>
         <span className="marks-wrap"><Marks marks={sv.marks} size="sm" /></span>
-        <div className="muted small">{plural(sv.tossups, 'tossup')} survived · {plural(powers, 'power')} · {points} pts</div>
+        <div className="muted small">{plural(sv.tossups, 'tossup')} survived · {points} pts</div>
         <div className="small">
           {best ? <>Best ever: <b>{best.correct}</b> right · #{best.rank} of {status!.allTime.players} all time</>
             : error ? <span className="muted">{error}</span>

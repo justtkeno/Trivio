@@ -175,7 +175,6 @@ kbd { font: 11px/1 ui-monospace, monospace; border: 1px solid currentColor; bord
 .card.tossup { position: relative; }
 .read-line { position: absolute; top: -1px; left: 14px; right: 14px; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--border) 60%, transparent); }
 .read-fill { height: 100%; border-radius: inherit; background: var(--accent); opacity: .7; transform-origin: left; transition: transform .35s linear; }
-.read-power { position: absolute; top: -2px; width: 2px; height: 6px; margin-left: -1px; border-radius: 1px; background: var(--power); }
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.1rem 1.25rem; box-shadow: var(--shadow), var(--highlight); }
 
 /* ---------- home ---------- */
@@ -220,22 +219,18 @@ html.ios-app { --safe-top: calc(env(safe-area-inset-top, 0px) + 10px); }
 .stage { display: flex; flex-direction: column; gap: .75rem; }
 .meta { display: flex; flex-wrap: wrap; gap: .25rem .75rem; font-size: .85rem; margin-bottom: .6rem; }
 .qtext { font-family: var(--serif); font-size: calc(1.28rem * var(--qscale, 1)); line-height: 1.7; margin: 0; min-height: 6.8em; overflow-wrap: anywhere; }
-.qtext .power { font-weight: 700; }
 .qtext.prompter { font-size: 1.35rem; }
 .qtext .unread { color: var(--muted); opacity: .75; cursor: pointer; }
 .qtext .unread:hover { text-decoration: underline; color: var(--text); }
 .qtext .markable { cursor: pointer; }
 .qtext .markable:hover { text-decoration: underline; }
 .qtext .cursor { background: var(--accent-soft); box-shadow: 0 0 0 2px var(--accent-soft); border-radius: 3px; }
-.pmark { color: var(--power); font-weight: 700; margin-right: .25rem; font-family: var(--font); font-size: .85em; }
 .caret { display: inline-block; width: .5em; height: 1.05em; vertical-align: -0.15em; background: var(--accent); animation: blink 1s steps(1) infinite; border-radius: 2px; }
 @keyframes blink { 50% { opacity: 0; } }
 /* Marks the newest word read, for keeping it on screen (Stage): a sliver to the bottom of its line that takes no room. */
 .read-end { display: inline-block; width: 1px; height: 1em; margin-left: -1px; vertical-align: bottom; }
 .marker { font: 600 .7rem/1 var(--font); padding: .2rem .4rem; border-radius: 5px; margin-right: .3rem; vertical-align: .2em; white-space: nowrap; background: var(--surface-2); }
-.m-power { background: var(--power-soft); color: var(--power); }
 .m-ten { background: var(--ok-soft); color: var(--ok); }
-.m-neg { background: var(--bad-soft); color: var(--bad); }
 .m-pending, .m-prompt { background: var(--accent); color: var(--accent-ink); }
 .answer { margin-top: .9rem; padding-top: .75rem; border-top: 1px dashed var(--border); }
 .answer.small { margin-top: .4rem; padding-top: .4rem; font-size: .92rem; }
@@ -472,18 +467,15 @@ html.ios-app { --safe-top: calc(env(safe-area-inset-top, 0px) + 10px); }
 .tut-card p { margin: 0; color: var(--muted); line-height: 1.55; max-width: 34ch; }
 .tut-art { width: 100%; max-width: 260px; display: grid; place-items: center; padding: .6rem 0 0; }
 .tut-art svg { width: 100%; height: auto; }
-.ta-line, .ta-text, .ta-faint, .ta-accent, .ta-power { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ta-line, .ta-text, .ta-faint, .ta-accent { fill: none; stroke-linecap: round; stroke-linejoin: round; }
 .ta-line { stroke: var(--border); stroke-width: 2; }
 .ta-text { stroke: var(--text); stroke-width: 5; }
 .ta-faint { stroke: var(--border); stroke-width: 5; }
 .ta-accent { stroke: var(--accent); stroke-width: 3; }
-.ta-power { stroke: var(--power); stroke-width: 2; }
 .ta-accent-fill { fill: var(--accent); }
 .ta-faint-fill { fill: var(--surface-2); }
-.ta-power-fill { fill: var(--power-soft); }
 .ta-label { fill: var(--accent-ink); font: 800 15px/1 var(--font); letter-spacing: .08em; }
 .ta-small { fill: var(--text); font: 700 11px/1 var(--font); }
-.ta-power-text { fill: var(--power); }
 .ta-tiny { fill: var(--muted); font: 500 8.5px/1 var(--font); }
 .tut-big-icon { width: 56px; height: 56px; color: var(--ok); stroke-width: 1.6; }
 .tut-ways { list-style: none; margin: .9rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .55rem; text-align: left; width: 100%; }
@@ -498,11 +490,10 @@ html.ios-app { --safe-top: calc(env(safe-area-inset-top, 0px) + 10px); }
 .tut-hint { margin: 0; padding: .5rem .75rem; border-radius: 10px; background: var(--accent-soft); font-size: .9rem; }
 .tut-q { box-shadow: none; }
 .tut-q .qtext { min-height: 7em; font-size: 1.08rem; }
-.tut-q .qtext .power { font-weight: 700; }
 .tut-buzzer { position: static !important; flex: 1; min-height: 64px !important; font-size: 1.5rem !important; }
 .tut-result { display: flex; flex-direction: column; gap: .45rem; padding: .7rem .8rem; border-radius: 10px; border: 1px solid var(--border); font-size: .92rem; color: var(--muted); }
 .tut-result b { font-size: 1.05rem; color: var(--text); }
-.tut-result.r-power b { color: var(--power); } .tut-result.r-ten b { color: var(--ok); } .tut-result.r-neg b { color: var(--bad); }
+.tut-result.r-ten b { color: var(--ok); }
 .how-link { align-self: center; font-size: .88rem; }
 @media (prefers-reduced-motion: reduce) { .tut-body { animation: none; } }
 
@@ -656,8 +647,7 @@ html.ios-app { --safe-top: calc(env(safe-area-inset-top, 0px) + 10px); }
   animation: flash-fade 1.2s ease-out forwards;
   display: grid; place-items: start center; padding-top: 72px;
 }
-.flash-correct, .flash-power { --c: var(--ok); }
-.flash-neg { --c: var(--bad); }
+.flash-correct { --c: var(--ok); }
 .flash-wrong { --c: var(--muted); }
 .flash-prompt { --c: var(--warn); }
 .flash-pop {
@@ -743,18 +733,14 @@ html.ios-app { --safe-top: calc(env(safe-area-inset-top, 0px) + 10px); }
 .buzzmap { margin: .9rem 0 .2rem; padding: 1.6rem .4rem 0; }
 .listen .buzzmap { max-width: 520px; margin-inline: auto; }
 .bm-track { position: relative; height: 10px; background: var(--surface-2); border-radius: 999px; }
-.bm-power { position: absolute; inset: 0 auto 0 0; background: var(--power-soft); border-radius: 999px 0 0 999px; border-right: 2px solid var(--power); }
 .bm-read { position: absolute; inset: 0; background: color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 999px; transform-origin: left; transition: transform .2s; }
 .bm-pin { position: absolute; top: 50%; transform: translate(-50%, -50%); display: flex; flex-direction: column-reverse; align-items: center; }
 .bm-dot { width: 16px; height: 16px; border-radius: 50%; background: var(--pc); border: 2px solid var(--surface); box-shadow: 0 0 0 1px var(--pc); animation: pop-in .3s ease-out; }
-.bm-pin.r-neg .bm-dot, .bm-pin.r-zero .bm-dot { background: var(--surface); border: 3px solid var(--pc); }
+.bm-pin.r-zero .bm-dot { background: var(--surface); border: 3px solid var(--pc); }
 .bm-name { position: absolute; bottom: 18px; font-size: .7rem; white-space: nowrap; max-width: 7.5em; overflow: hidden; text-overflow: ellipsis; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 0 .3rem; }
 .bm-pin:nth-child(even) .bm-name { bottom: auto; top: 18px; }
-.bm-pin.r-power .bm-name b { color: var(--power); }
 .bm-pin.r-ten .bm-name b { color: var(--ok); }
-.bm-pin.r-neg .bm-name b { color: var(--bad); }
 .bm-scale { position: relative; display: flex; justify-content: space-between; font-size: .68rem; color: var(--muted); margin-top: 1.5rem; }
-.bm-star { position: absolute; transform: translateX(-50%); color: var(--power); font-weight: 700; }
 
 /* ---------- scores ---------- */
 .ascore { position: relative; display: inline-block; font-variant-numeric: tabular-nums; }
@@ -772,13 +758,9 @@ html.ios-app { --safe-top: calc(env(safe-area-inset-top, 0px) + 10px); }
 .catbar { display: grid; grid-template-columns: 7.5em 1fr 2.6em; gap: .4rem; align-items: center; font-size: .78rem; margin-bottom: .3rem; }
 .cb-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cb-track { display: flex; gap: 2px; height: 10px; background: var(--surface-2); border-radius: 4px; overflow: hidden; min-width: 12px; }
-.cb-power { background: var(--power); }
 .cb-ten { background: var(--ok); }
-.cb-neg { background: var(--bad); margin-left: auto; }
 .cb-val { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
 .cb-legend { display: flex; align-items: center; gap: .3rem; flex-wrap: wrap; }
-.lg { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
-.lg.power { background: var(--power); } .lg.ten { background: var(--ok); margin-left: .3rem; } .lg.neg { background: var(--bad); margin-left: .3rem; }
 
 /* ---------- achievements + summary ---------- */
 .achievement { position: fixed; left: 50%; bottom: calc(130px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 41; display: flex; align-items: center; gap: .45rem; background: var(--surface); color: var(--text); border: 1px solid var(--border); font: 600 .9rem/1.3 var(--font); padding: .35rem .9rem; border-radius: 999px; box-shadow: var(--shadow); animation: ach 2.2s ease-out forwards; }
@@ -887,9 +869,7 @@ html.ios-app { --safe-top: calc(env(safe-area-inset-top, 0px) + 10px); }
 .marks { display: inline-flex; gap: 3px; vertical-align: middle; }
 .mk { width: 14px; height: 14px; border-radius: 3px; background: var(--surface-2); border: 1px solid var(--border); }
 .marks-sm .mk { width: 10px; height: 10px; border-radius: 2px; }
-.mk-P { background: var(--power); border-color: var(--power); }
 .mk-T { background: var(--ok); border-color: var(--ok); }
-.mk-N { background: var(--bad); border-color: var(--bad); }
 .mk-Z { background: color-mix(in srgb, var(--warn) 70%, var(--surface)); border-color: var(--warn); }
 .daily-board { display: flex; flex-direction: column; gap: .75rem; }
 .daily-head { align-items: baseline; flex-wrap: wrap; gap: .5rem; }
@@ -1285,7 +1265,6 @@ h3 { font-weight: 700; }
 .topbar { backdrop-filter: none; -webkit-backdrop-filter: none; }
 .card.tossup { border-color: var(--border); box-shadow: var(--shadow); }
 .qtext { line-height: 1.6; }
-.qtext .power { color: var(--text); }
 .tabs button { font: 600 .74rem/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; }
 .tabs button.on { border-bottom-color: var(--pencil); }
 .settings-tabs button.on { border-bottom-color: var(--pencil); }

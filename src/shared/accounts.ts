@@ -84,6 +84,7 @@ export interface GameRecord {
   won?: boolean;
   tossups: number;
   points: number;
+  /** Powers and negs: only in games played before they were removed (0 since). Correct answers = powers + tens. */
   powers: number;
   tens: number;
   negs: number;
@@ -112,9 +113,8 @@ export interface ProfileTotals {
   wins: number;
   podiums: number;
   points: number;
-  powers: number;
-  tens: number;
-  negs: number;
+  /** Tossups answered correctly (old games' powers included). */
+  correct: number;
   buzzes: number;
   heard: number;
   bonusPoints: number;
@@ -209,7 +209,7 @@ export const BEST_SUBJECT_MIN_HEARD = 10;
 /** Fold a list of games into profile totals and subject rankings. */
 export function summarize(games: GameRecord[]): Pick<PublicProfile, 'totals' | 'subjects' | 'bestSubject'> {
   const t: ProfileTotals = {
-    games: games.length, competitive: 0, wins: 0, podiums: 0, points: 0, powers: 0, tens: 0, negs: 0, buzzes: 0, heard: 0,
+    games: games.length, competitive: 0, wins: 0, podiums: 0, points: 0, correct: 0, buzzes: 0, heard: 0,
     bonusPoints: 0, bonusesHeard: 0, avgCorrectDepth: null, bestGame: 0, bestStreak: 0,
   };
   let depthSum = 0;
@@ -220,21 +220,21 @@ export function summarize(games: GameRecord[]): Pick<PublicProfile, 'totals' | '
       if (g.rank === 1) t.wins++;
       if (g.rank <= 3 && g.sides >= 3) t.podiums++;
     }
-    t.points += g.points; t.powers += g.powers; t.tens += g.tens; t.negs += g.negs;
+    t.points += g.points; t.correct += (g.powers ?? 0) + g.tens;
     t.buzzes += g.buzzes; t.heard += g.heard; t.bonusPoints += g.bonusPoints; t.bonusesHeard += g.bonusesHeard;
     depthSum += g.correctDepthSum;
     t.bestGame = Math.max(t.bestGame, g.points);
     t.bestStreak = Math.max(t.bestStreak, g.bestStreak);
     for (const [name, c] of Object.entries(g.categories ?? {})) {
-      const into = (cats[name] ??= { heard: 0, points: 0, powers: 0, tens: 0, negs: 0 });
-      into.heard += c.heard; into.points += c.points; into.powers += c.powers; into.tens += c.tens; into.negs += c.negs;
+      // An old game's powers count as correct answers (tens) here.
+      const into = (cats[name] ??= { heard: 0, points: 0, tens: 0 });
+      into.heard += c.heard; into.points += c.points; into.tens += (c.powers ?? 0) + c.tens;
     }
   }
-  const correct = t.powers + t.tens;
-  t.avgCorrectDepth = correct ? depthSum / correct : null;
+  t.avgCorrectDepth = t.correct ? depthSum / t.correct : null;
   const subjects: SubjectStats[] = Object.entries(cats)
     .filter(([, c]) => c.heard > 0)
-    .map(([category, c]) => ({ category, ...c, ppth: c.points / c.heard, conversion: (c.powers + c.tens) / c.heard }))
+    .map(([category, c]) => ({ category, ...c, ppth: c.points / c.heard, conversion: c.tens / c.heard }))
     .sort((a, b) => {
       const ar = a.heard >= BEST_SUBJECT_MIN_HEARD ? 1 : 0;
       const br = b.heard >= BEST_SUBJECT_MIN_HEARD ? 1 : 0;

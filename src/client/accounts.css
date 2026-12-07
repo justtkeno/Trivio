@@ -248,7 +248,6 @@ a.btn.primary { color: var(--accent-ink); }
 .tile-value { font-size: 1.7rem; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .tile-sub { font-size: .8rem; color: var(--muted); }
 .tile.accent .tile-value { color: var(--accent); }
-.tile.power .tile-value { color: var(--power); }
 .tile.best { grid-column: span 2; background: var(--accent-soft); border-color: var(--accent); }
 .tile.best .tile-value { font-size: 1.5rem; }
 

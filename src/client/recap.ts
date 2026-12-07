@@ -7,7 +7,7 @@ const W = 1080;
 const H = 1350;
 const C = {
   bg: '#f6f5f2', card: '#ffffff', text: '#1d1c1a', muted: '#6b6760', border: '#dedad2',
-  accent: '#d9480f', accentSoft: '#fde8dc', power: '#7048e8', ok: '#2b8a3e', bad: '#c92a2a', step: '#efede8',
+  accent: '#d9480f', accentSoft: '#fde8dc', ok: '#2b8a3e', bad: '#c92a2a', step: '#efede8',
 };
 const FONT = `ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif`;
 
@@ -90,7 +90,7 @@ export function drawRecap(s: PublicState): HTMLCanvasElement {
     g.fillStyle = C.muted; g.font = `400 40px ${FONT}`;
     g.fillText(`pts${sides.length > 1 && rank > 0 ? ` · ${rank === 1 ? '1st' : rank === 2 ? '2nd' : rank === 3 ? '3rd' : `${rank}th`} of ${sides.length}` : ''}`, 180 + ptsW, 1030);
     const stats: [string, string, string][] = [
-      [String(me.stats.powers), 'powers', C.power], [String(me.stats.tens), 'tens', C.ok], [String(me.stats.negs), 'negs', C.bad],
+      [String(me.stats.tens), 'correct', C.ok], [String(me.stats.heard), 'heard', C.text],
       [me.stats.avgCorrectDepth != null ? `${Math.round(me.stats.avgCorrectDepth * 100)}%` : '–', 'buzz depth', C.text],
     ];
     stats.forEach(([v, label, color], i) => {

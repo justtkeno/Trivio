@@ -21,7 +21,7 @@ async function negThenCorrect(settings: Record<string, unknown> = {}) {
   const host = room.join('Host').playerId;
   const pat = room.join('Pat').playerId;
   const quinn = room.join('Quinn').playerId;
-  room.updateSettings(host, { wpm: 600, readerRules: false, powers: true, negs: true, ...settings });
+  room.updateSettings(host, { wpm: 600, readerRules: false, ...settings });
   return { room, host, pat, quinn };
 }
 
@@ -47,19 +47,19 @@ describe('reversing a ruling', () => {
   it('an upheld protest scores the first buzz and cancels the later one, and reversing again restores it', async () => {
     const { room, host, pat, quinn } = await negThenCorrect();
     await play(room, host, pat, quinn);
-    expect([points(room, pat), points(room, quinn)]).toEqual([-5, 15]);
+    expect([points(room, pat), points(room, quinn)]).toEqual([0, 10]);
     const neg = room.s.rulings.find((r) => r.playerId === pat)!;
     room.protest(pat, neg.id, 'should count');
     room.resolveProtest(host, room.s.protests[0].id, true);
-    // Only one answer scores on a tossup: Pat's power now, Quinn's later answer is cancelled to 0.
-    expect([points(room, pat), points(room, quinn)]).toEqual([15, 0]);
+    // Only one answer scores on a tossup: Pat's now, Quinn's later answer is cancelled to 0.
+    expect([points(room, pat), points(room, quinn)]).toEqual([10, 0]);
     const q = room.s.rulings.find((r) => r.playerId === quinn)!;
     expect(q).toMatchObject({ correct: false, points: 0, kind: 'zero', voidedBy: neg.id });
-    expect(room.snapshot(host).tossup!.buzzes.map((b) => b.result)).toEqual(['power', 'zero']);
+    expect(room.snapshot(host).tossup!.buzzes.map((b) => b.result)).toEqual(['ten', 'zero']);
     // The host changes their mind: Pat is wrong again, Quinn gets the points back.
     room.override(host, neg.id);
-    expect([points(room, pat), points(room, quinn)]).toEqual([-5, 15]);
-    expect(room.s.rulings.find((r) => r.playerId === quinn)).toMatchObject({ correct: true, points: 15, voidedBy: undefined });
+    expect([points(room, pat), points(room, quinn)]).toEqual([0, 10]);
+    expect(room.s.rulings.find((r) => r.playerId === quinn)).toMatchObject({ correct: true, points: 10, voidedBy: undefined });
   });
 
   it('gives the bonus to the team whose buzz now counts', async () => {
@@ -85,9 +85,9 @@ describe('reversing a ruling', () => {
     await waitFor(room, 'buzz');
     room.submitAnswer(pat, 'nucleus');
     room.override(host, room.s.rulings[0].id);
-    expect(points(room, pat)).toBe(15);
+    expect(points(room, pat)).toBe(10);
     room.override(host, room.s.rulings[0].id);
-    expect(points(room, pat)).toBe(-5);
+    expect(points(room, pat)).toBe(0);
   });
 });
 

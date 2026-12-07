@@ -145,7 +145,7 @@ describe('ranking', () => {
 
   it('leaves out private profiles, and tells them why', async () => {
     const v = await boards.view('correct', 'all', 'c');
-    expect(v.entries.map((e) => e.username)).toEqual(['bob', 'ann', 'dan']);
+    expect(v.entries.map((e) => [e.username, e.rank])).toEqual([['ann', 1], ['bob', 1], ['dan', 3]]); // a tie shares a place
     expect(v.me).toBeNull();
     expect(v.meNote).toBe('private');
     expect((await boards.view('correct', 'all', null)).meNote).toBe('guest');

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { DailyEntry, DailyStatus } from '../../shared/types';
-import { MARK_LABEL, shareText, untilText, useDailyStatus } from '../daily';
+import { MARK_LABEL, plainMark, shareText, untilText, useDailyStatus } from '../daily';
 import { isTouch, toast } from './util';
 import { useAccount } from '../account';
 
@@ -9,8 +9,8 @@ const pctIn = (x: number) => `${Math.round(x * 100)}%`;
 /** A row of small squares, one per tossup. */
 export function Marks({ marks, size = 'md' }: { marks: string; size?: 'sm' | 'md' }) {
   return (
-    <span className={`marks marks-${size}`} role="img" aria-label={[...marks].map((m, i) => `${i + 1}: ${MARK_LABEL[m] ?? 'no buzz'}`).join(', ')}>
-      {[...marks].map((m, i) => <span key={i} className={`mk mk-${m === '-' ? 'none' : m}`} />)}
+    <span className={`marks marks-${size}`} role="img" aria-label={[...marks].map((m, i) => `${i + 1}: ${MARK_LABEL[plainMark(m)] ?? 'no buzz'}`).join(', ')}>
+      {[...marks].map((m, i) => <span key={i} className={`mk mk-${m === '-' ? 'none' : plainMark(m)}`} />)}
     </span>
   );
 }
@@ -38,7 +38,7 @@ export function DailyBoard({ status }: { status: DailyStatus }) {
         <div className="daily-me">
           <div className="daily-score"><b>{me.points}</b> pts <span className="muted">{guest ? '· not ranked as a guest' : `· #${me.rank} of ${status.players}`}</span></div>
           <Marks marks={me.marks} />
-          <div className="muted small">{me.powers} power{me.powers === 1 ? '' : 's'} · {me.tens} ten{me.tens === 1 ? '' : 's'} · {me.negs} neg{me.negs === 1 ? '' : 's'}{me.depth != null ? ` · average buzz ${pctIn(me.depth)} in` : ''}</div>
+          <div className="muted small">{me.powers + me.tens} right{me.depth != null ? ` · average buzz ${pctIn(me.depth)} in` : ''}</div>
           <button className="btn primary" onClick={() => share(status.number, me)}>Share result</button>
         </div>
       )}

@@ -249,7 +249,7 @@ function Levels({ p, mine }: { p: PublicProfile; mine: boolean }) {
         {next ? <>{mine ? 'You reach' : `${p.displayName} reaches`} level {next.level} at {xpAtLevel(next.level).toLocaleString()} XP ({(xpAtLevel(next.level) - p.levelInfo.xp).toLocaleString()} to go), unlocking {next.items.join(', ')}.</>
           : lv >= MAX_LEVEL ? 'Max level. Every level reward is unlocked.' : 'Every level reward is unlocked.'}
       </p>
-      {mine && <p className="muted small">XP comes from every finished game: 2 per tossup played, 6 per power, 4 per ten, a bit for bonuses, more for a win or a top-3 finish, and 30 for the daily challenge.</p>}
+      {mine && <p className="muted small">XP comes from every finished game: 2 per tossup played, 4 per correct answer, a bit for bonuses, more for a win or a top-3 finish, and 30 for the daily challenge.</p>}
       {open && (
         <ul className="level-rewards">
           {rows.map((r) => (
@@ -520,8 +520,8 @@ function Tiles({ p }: { p: PublicProfile }) {
       : { label: 'Wins', value: '–', sub: 'only solo games so far' },
     { label: 'Points / game', value: fixed(t.points / t.games), sub: `${t.points} total` },
     { label: 'Points / tossup', value: t.heard ? fixed(t.points / t.heard, 2) : '–', sub: 'PPTH' },
-    { label: 'Powers', value: String(t.powers), sub: `${plural(t.tens, 'ten')} · ${plural(t.negs, 'neg')}`, tone: 'power' },
-    { label: 'Buzz accuracy', value: t.buzzes ? pct((t.powers + t.tens) / t.buzzes) : '–', sub: `${t.buzzes} buzz${t.buzzes === 1 ? '' : 'es'}` },
+    { label: 'Correct answers', value: String(t.correct), sub: `of ${plural(t.heard, 'tossup')} heard` },
+    { label: 'Buzz accuracy', value: t.buzzes ? pct(t.correct / t.buzzes) : '–', sub: `${t.buzzes} buzz${t.buzzes === 1 ? '' : 'es'}` },
     { label: 'Buzz depth', value: t.avgCorrectDepth != null ? pct(t.avgCorrectDepth) : '–', sub: 'into the question, on gets' },
     { label: 'Best game', value: String(t.bestGame), sub: `longest streak ${t.bestStreak}` },
   ];
@@ -564,13 +564,13 @@ function Subjects({ p }: { p: PublicProfile }) {
               </div>
               <div className="subject-nums">
                 <b>{fixed(s.ppth, 2)}</b>
-                <span className="muted small">{s.powers}/{s.tens}/{s.negs} · {pct(s.conversion)} of {s.heard}</span>
+                <span className="muted small">{s.tens} right · {pct(s.conversion)} of {s.heard}</span>
               </div>
             </div>
           );
         })}
       </div>
-      <p className="muted small">Numbers after each bar: powers / tens / negs, then how many of the tossups heard were converted.</p>
+      <p className="muted small">Numbers after each bar: correct answers, then how many of the tossups heard were converted.</p>
     </section>
   );
 }
@@ -654,7 +654,7 @@ function Recent({ games }: { games: GameRecord[] }) {
             <li key={`${g.at}-${i}`}>
               <span className={`result ${g.daily || g.survival ? 'daily' : solo ? '' : g.rank === 1 ? 'win' : 'loss'}`}>{result}</span>
               <div className="grow">
-                <div><b>{g.points} pts</b> <span className="muted small">· {g.daily && <>{kind} · </>}{g.powers}/{g.tens}/{g.negs} · {plural(g.tossups, 'tossup')}{g.daily ? '' : ` · ${kind}`}{g.abandoned ? ' · unfinished' : ''}</span></div>
+                <div><b>{g.points} pts</b> <span className="muted small">· {g.daily && <>{kind} · </>}{(g.powers ?? 0) + g.tens} right · {plural(g.tossups, 'tossup')}{g.daily ? '' : ` · ${kind}`}{g.abandoned ? ' · unfinished' : ''}</span></div>
                 {!solo && (
                   <div className="standings small">
                     {g.standings.map((s, j) => <span key={j} className={s.you ? 'you' : ''}>{s.name} {s.points}</span>)}
@@ -736,7 +736,7 @@ function Badges({ p, mine }: { p: PublicProfile; mine: boolean }) {
 
 /** Stat names that get a ⓘ explaining them. */
 const LABEL_TERMS: Record<string, TermId> = {
-  'Points / game': 'ppg', 'Points / tossup': 'ppth', Powers: 'power', 'Buzz depth': 'depth', 'Bonus PPB': 'bonus',
+  'Points / game': 'ppg', 'Points / tossup': 'ppth', 'Buzz depth': 'depth', 'Bonus PPB': 'bonus',
   'Daily 1st places': 'daily', 'Dailies played': 'daily', 'Best survival run': 'survival', 'Best run': 'survival',
 };
 function TermTip({ label }: { label: string }) {

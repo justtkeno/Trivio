@@ -12,7 +12,7 @@ interface Profile {
   knows: number;
   /** When it knows: fraction of the question read before buzzing. */
   depth: [number, number];
-  /** When it doesn't know: chance of guessing early anyway (a likely neg). */
+  /** When it doesn't know: chance of guessing early anyway (a likely miss). */
   reckless: number;
   /** Chance of getting a bonus part. */
   bonus: number;

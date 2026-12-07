@@ -1,6 +1,6 @@
 # Trivio
 
-Real-time multiplayer quiz bowl practice that plays like a tournament match: pyramidal tossups read word by word, server-judged buzzer races, powers and negs, team bonuses, protests, and a reader (moderator) seat for reading questions aloud.
+Real-time multiplayer quiz bowl practice that plays like a tournament match: pyramidal tossups read word by word, server-judged buzzer races, team bonuses, protests, and a reader (moderator) seat for reading questions aloud.
 
 ## Run it
 
@@ -25,17 +25,17 @@ Other scripts: `npm test` (unit tests), `npm run typecheck`, `npm run build` + `
 
 ## How to play
 
-The home screen has three choices: **Play with friends** (create a room or join with a code), **Play solo** (practice or Survival) and **Today's challenge**. On phones, a bottom bar switches between Play, Daily, Friends and your Profile. Small ⓘ buttons next to quiz bowl words (tossup, power, neg, bonus…) explain them, and **Help** (`/help`, in the footer and the gear menu) has a short FAQ and the full glossary.
+The home screen has three choices: **Play with friends** (create a room or join with a code), **Play solo** (practice or Survival) and **Today's challenge**. On phones, a bottom bar switches between Play, Daily, Friends and your Profile. Small ⓘ buttons next to quiz bowl words (tossup, bonus, PPB…) explain them, and **Help** (`/help`, in the footer and the gear menu) has a short FAQ and the full glossary.
 
 New players can take the built-in tour: **How to play** in the home footer or the room's ⋯ menu. Four short cards cover reading, buzzing, scoring and the ways to play, then a practice tossup lets you buzz and answer once, with hints. The practice runs on your device and doesn't count for anything.
 
 1. **Create a room** → the lobby walks through **1 Invite people** (code, link, QR), **2 Choose how to play**, **3 Start**. A chip at the top says whether you're the host, the reader or a player. **Practice** (under Play solo) starts a private room immediately. The **Questions** line under it shows what practice asks; **Change** opens Practice settings (QBReader, built-in or Lightning, plus topics and difficulty). That choice is saved on your device and kept apart from the rules for rooms with friends, and changing the questions inside a practice room updates it too.
 2. **Presets** set the rules in one tap: **Casual**, **Tournament rules**, **Quick 10** or **Party**. **Reset to default rules** (under the presets, and **Reset to defaults** in Room settings) puts every rule back to how a new room starts and keeps the question source and topics. Signed in, you can save up to **5 presets of your own** on your account ("Save the current rules as a preset"), update, rename or delete them (also in gear → Account settings), and **Share** any of them as a link: whoever opens it can start a room with those rules or save them. The host opens **Room settings** to pick free-for-all or teams, the game length (no limit, or a set number of tossups), scoring, speed, and question filters. With a set length, the question card shows "Tossup 7 of 20", and after the last tossup (and its bonus) **Finish game** shows the summary. The host can change the length mid-game. Room settings can also change mid-match (⋯ Menu → Room settings): a longer or shorter answer, buzz-window or bonus time applies to a clock that is already running, and chat tells everyone what changed.
 3. **Start game.** Words appear as they are read. Press **Space** (or tap the big button) to buzz. On a computer, **N** moves to the next tossup; the gear → **Keyboard shortcuts** lists every key and lets you change buzz, next tossup, next word and the reader's accept / prompt / reject keys (saved on that device). Reading stops for everyone, you get 10 seconds to type, and others watch you type.
-4. Scoring: a new room keeps it simple: 10 for a correct buzz, 0 for a wrong one, no bonuses. In Room settings → Scoring the host can turn on NAQT-style **Powers** (15 for a correct buzz before the `(*)`), **Negs** (−5 for a wrong answer before the question ends) and **Bonuses**, and change every value (the **Tournament rules** preset turns all three on). The daily challenge always scores with powers and negs. One buzz per player (or per team) per tossup. With **Bounty tossups** on (Settings → Scoring), every so often a tossup is marked **×2 Bounty** before it's read: a correct answer scores double (negs don't change). Bounties are at least 4 tossups apart and come up at least every 8.
+4. Scoring is simple: a correct buzz earns the tossup value (10 unless the host changes it) and a wrong one scores 0, wherever in the question it comes. There are no powers or negs. The earliest correct answer takes the points, and there's one buzz per player (or per team) per tossup. A `(*)` in a question's text is left out when it's read. **Bonuses** (Room settings → Scoring, off by default; the **Tournament rules** preset turns them on) give whoever converts a tossup a 3-part bonus. With **Bounty tossups** on (off by default, in every preset too), every so often a tossup is marked **×2 Bounty** before it's read: a correct answer scores double. Bounties are at least 4 tossups apart and come up at least every 8.
 5. In team mode with **Bonuses** on, the team that converts the tossup gets a 3-part bonus. Teammates talk in **team chat**. The captain submits each part.
 6. Press **N** (or **Next tossup**) to continue. **Review** shows every finished question with full text, answer line, and where each player buzzed. Spot a problem (a missing accepted answer, a typo, the wrong category)? Tap **Report** under the answer.
-7. **End game** shows the summary: a podium, points, powers/tens/negs, points per tossup heard, average buzz depth, PPB, and a per-category breakdown. **Share recap** makes an image of the game to send or save. Players who want another round tap **Ready for another game**; the host sees who's ready, and the count shows on their **New game** button.
+7. **End game** shows the summary: a podium, points, correct answers, points per tossup heard, average buzz depth, PPB, and a per-category breakdown. **Share recap** makes an image of the game to send or save. Players who want another round tap **Ready for another game**; the host sees who's ready, and the count shows on their **New game** button.
 
 Small things that help:
 - Missed one? Under the answer, **you said “…”** explains why (didn’t match, would only have been prompted, or on the do-not-accept list) and lists what the answer line accepts.
@@ -61,7 +61,7 @@ It's also a separate setting under **Without a reader**, usable in teams too. It
 
 ### Survival
 
-**Survival** on the home page (under the daily challenge) is an endless solo run: tossups keep coming until you've missed 3. A wrong answer (a neg, or a wrong answer after the question ends) or a tossup that goes dead without a buzz costs a life; the three dots in the top bar are your lives. Your score is how many tossups you got right (ties go to points, then whoever got there first). Questions are mixed categories with no bonuses, a little harder the longer you last (built-in questions when QBReader can't be reached).
+**Survival** on the home page (under the daily challenge) is an endless solo run: tossups keep coming until you've missed 3. A wrong answer or a tossup that goes dead without a buzz costs a life; the three dots in the top bar are your lives. Your score is how many tossups you got right (ties go to points, then whoever got there first). Questions are mixed categories with no bonuses, a little harder the longer you last (built-in questions when QBReader can't be reached).
 
 Like the daily challenge it's fixed and solo: same settings for everyone, nobody else can join, no skipping, pausing, reader, bots, protests or score changes. Reloading goes back into the same run, and the clock keeps going while you're away, so leaving can't save a life. A run you walk away from ends where it stands. **End run** in the ⋯ menu gives up and counts the tossups so far. At the end you see your run, your best ever and your rank, with **Play again**. The **Board** shows each player's best run, all time and this week (from Monday, Eastern time). Logged-in players get their best run on their profile.
 
@@ -82,13 +82,13 @@ Anyone can click **Be the reader** in the lobby. The reader:
 - sees each full question and answer line in advance, with a teleprompter cursor that moves at the set speed, so they can read it out loud in person or on a voice call
 - controls the pace: **Space** pauses/resumes, **→** moves on one word, clicking any word jumps the cursor there, and a speed slider adjusts the pace
 - rules on answers with **A**ccept / **P**rompt / **R**eject (the auto-checker's verdict is shown as a suggestion; turn "Reader rules on answers" off to let the app rule)
-- decides when to move on. Players can't skip ahead, and after a neg the reader resumes when ready
+- decides when to move on. Players can't skip ahead, and after a wrong answer the reader resumes when ready
 - can open **Review** to go back over previous questions before continuing
 - runs the room like the host: **📚 Change questions** on the Up next card switches the source, categories, subcategories or difficulty mid-match (the current tossup finishes, the next one uses the new questions, and chat tells everyone), and in the lobby the reader can add, rename and remove teams, move players between teams, pick captains, and hand the reader seat to someone else
 
 By default players don't see the text while the reader reads (they listen). The reader can turn on **Players follow along on their phones** (in the lobby, in their controls while reading, or under Room settings → Reader), and the words then appear on players' screens at the reader's speed, along with the cursor. **Words on the big screen** (on unless the reader turns it off) does the same for the big-screen view on a TV. Only the reader can change either, at any time, even mid-question.
 
-The reader can also pick **Own pace** instead of **With cursor** (same places). Then nothing moves by itself: the reader reads as fast or slow as they like and presses **Done reading** at the end, which starts the last chance to buzz. Players only listen and can buzz at any point, and after a wrong answer the reader just reads on. The app can't tell which word the reader had reached, so **powers and negs are off** while own pace is on (turning it on turns them off, and they can't be turned back on until the reader switches back). The reader can tap a word to mark their place, which is where buzzes show on the buzz map. If the reader drops, the app reads on its own; if they give up the seat, own pace ends.
+The reader can also pick **Own pace** instead of **With cursor** (same places). Then nothing moves by itself: the reader reads as fast or slow as they like and presses **Done reading** at the end, which starts the last chance to buzz. Players only listen and can buzz at any point, and after a wrong answer the reader just reads on. The reader can tap a word to mark their place, which is where buzzes show on the buzz map. If the reader drops, the app reads on its own; if they give up the seat, own pace ends.
 
 ### Managing players
 
@@ -112,10 +112,10 @@ Everyone sees a note in chat when one of these happens. None of them are availab
 
 Anyone can still play as a guest. **Sign up** on the home screen (username + password, plus an optional email for password resets) to get:
 
-- a public profile at `/u/<username>` with games, wins, points per game and per tossup, powers/tens/negs, buzz accuracy and depth, best game, a per-subject breakdown with your **best subject**, and recent games
+- a public profile at `/u/<username>` with games, wins, points per game and per tossup, correct answers, buzz accuracy and depth, best game, a per-subject breakdown with your **best subject**, and recent games
 - a green check next to your name in rooms (links to your profile), and your seat back if you rejoin from another device
 - your display name and room settings remembered on any device
-- **badges** on your profile, earned from your games and daily challenges (first power, 10 in a row, clean sheet, daily champion, week streak and more). On your own profile, **Show all** lists the ones still to get, with progress
+- **badges** on your profile, earned from your games and daily challenges (first get, 10 in a row, clean sheet, daily champion, week streak and more). On your own profile, **Show all** lists the ones still to get, with progress
 - **badge rewards**: badges unlock a **profile color** and **avatar frames** (ring, dashed, double ring, flame, star, halo), picked in **Edit profile**. They show on your profile, next to your name at the top of the page and in friends' lists. Tap a locked one to see which badge it needs
 - **Stars**: every saved game earns Stars (1 for every 5 XP, plus 25 each time you level up; older accounts start with what their XP so far would have earned). Tap a locked color or frame in **Edit profile** to buy it instead of earning it, from ★100 for a plain ring to ★3,400 for Molten core. Frostbite, Thunderhead and Supernova can only be earned. Your balance is on your profile, and the end-of-game summary shows what a game earned. Stars only change how you look, never a score or a ranking
 - **pinned stats**: in **Edit profile**, pick up to 3 stats (daily 1st places, points per game, buzz depth…) to show at the top of your profile
@@ -171,7 +171,7 @@ Pick **⚡ Lightning round** as the question source in Settings for fast one-lin
 
 ## How the timing stays fair
 
-The server owns the clock. It reveals each word (`tick` events) and records when it sent it. A buzz carries the number of words that client had shown. The server trusts that count only back to words sent within the last 1.2 s (plausible lag), and after the first buzz arrives it waits 120 ms for slower connections, then awards the buzz to whoever had seen the fewest words. Points (power vs. ten, neg vs. no penalty) use that word count. Clients never decide anything. Players never receive words before they're read, and players never receive answers before the tossup ends. Only the reader gets both early.
+The server owns the clock. It reveals each word (`tick` events) and records when it sent it. A buzz carries the number of words that client had shown. The server trusts that count only back to words sent within the last 1.2 s (plausible lag), and after the first buzz arrives it waits 120 ms for slower connections, then awards the buzz to whoever had seen the fewest words. Points don't depend on the word count: right is the tossup value, wrong is 0. Clients never decide anything. Players never receive words before they're read, and players never receive answers before the tossup ends. Only the reader gets both early.
 
 ## Project layout
 

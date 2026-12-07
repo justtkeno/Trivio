@@ -78,21 +78,15 @@ function tone(a: AudioContext, freq: number, at: number, len: number, type: Osci
   osc.stop(t0 + len + 0.02);
 }
 
-export type Cue = 'power' | 'correct' | 'neg' | 'wrong' | 'prompt' | 'buzzMine' | 'buzzOther' | 'tick' | 'streak';
+export type Cue = 'correct' | 'wrong' | 'prompt' | 'buzzMine' | 'buzzOther' | 'tick' | 'streak';
 
 export function play(cue: Cue) {
   const a = audio();
   if (!a) return;
   switch (cue) {
-    case 'power': // three soft rising notes
-      [659.25, 880, 1174.66].forEach((f, i) => tone(a, f, i * 0.06, 0.22, 'sine', 0.045));
-      break;
     case 'correct': // two soft notes
       tone(a, 659.25, 0, 0.16, 'sine', 0.045);
       tone(a, 880, 0.07, 0.24, 'sine', 0.045);
-      break;
-    case 'neg': // gentle low drop
-      tone(a, 293.66, 0, 0.28, 'sine', 0.05, 196);
       break;
     case 'wrong': // muted low note
       tone(a, 261.63, 0, 0.2, 'sine', 0.035, 220);

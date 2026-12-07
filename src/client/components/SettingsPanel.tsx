@@ -115,15 +115,11 @@ export function SettingsPanel({ s, onClose, only }: { s: PublicState; onClose: (
         {tab === 'scoring' && (
         <section>
           <h3>Scoring</h3>
-          {check('powers', 'Powers', 'correct before the (*) earns extra', 'power', !!f.ownPace)}
-          {check('negs', 'Negs', 'wrong answers before the question ends lose points', 'neg', !!f.ownPace)}
-          {f.ownPace && <p className="muted small">Off while the reader reads at their own pace: the app can’t tell which word they’d reached.</p>}
+          <p className="muted small">A correct tossup earns its points; a wrong answer scores 0.</p>
           {check('bounty', 'Bounty tossups', 'now and then a tossup is worth double for a correct answer; it’s marked before it’s read', 'bounty')}
           {check('bonuses', 'Bonuses', f.mode === 'teams' ? 'team that gets the tossup plays a 3-part bonus' : 'player who gets the tossup plays a bonus', 'bonus')}
           <div className="grid4">
-            {num('powerValue', 'Power', 0, 50)}
             {num('tenValue', 'Tossup', 0, 50)}
-            {num('negValue', 'Neg', -50, 0)}
             {num('bonusPartValue', 'Bonus part', 0, 50)}
           </div>
         </section>
@@ -139,8 +135,8 @@ export function SettingsPanel({ s, onClose, only }: { s: PublicState; onClose: (
           <h3>Reader <Info term="reader" /></h3>
           <label className={`check ${isReader || (f.ownPace && !s.readerId) ? '' : 'disabled'}`}>
             <input type="checkbox" checked={!!f.ownPace} disabled={!isReader && !(f.ownPace && !s.readerId)}
-              onChange={(e) => setF((x) => ({ ...x, ownPace: e.target.checked, ...(e.target.checked ? { powers: false, negs: false } : {}) }))} />
-            <span>Read at my own pace<small className="muted"> — no moving cursor; players only listen; press Done reading at the end. Turns powers and negs off</small></span>
+              onChange={(e) => set('ownPace', e.target.checked)} />
+            <span>Read at my own pace<small className="muted"> — no moving cursor; players only listen; press Done reading at the end</small></span>
           </label>
           {check('showTextToPlayers', 'Players follow along on their phones', f.ownPace ? 'not at your own pace: players listen' : `shown at the reading speed (${f.wpm} wpm); off = players only listen`, undefined, !isReader || !!f.ownPace)}
           <label className={`check ${isReader ? '' : 'disabled'}`}>
@@ -178,7 +174,7 @@ export function SettingsPanel({ s, onClose, only }: { s: PublicState; onClose: (
           <details className="upload-help">
             <summary>File format</summary>
             <pre>{EXAMPLE_TEXT}</pre>
-            <p className="small muted">Bold and underline the required part of the answer. <code>(*)</code> marks where power ends.</p>
+            <p className="small muted">Bold and underline the required part of the answer. A <code>(*)</code> in the question is fine: it’s left out when read.</p>
             <button type="button" className="link" onClick={downloadExample}>Download this example</button>
           </details>
         </section>

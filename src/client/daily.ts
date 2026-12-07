@@ -33,9 +33,11 @@ export function useDailyStatus(enabled = true) {
   return { status, error, refresh };
 }
 
-const EMOJI: Record<string, string> = { P: '⚡', T: '🟩', N: '🟥', Z: '🟧', '-': '⬜' };
-export const marksEmoji = (marks: string) => [...marks].map((m) => EMOJI[m] ?? '⬜').join('');
-export const MARK_LABEL: Record<string, string> = { P: 'power', T: 'ten', N: 'neg', Z: 'wrong, no penalty', '-': 'no buzz' };
+/** Old days' marks: a power (P) shows as right, a neg (N) as wrong. */
+export const plainMark = (m: string) => (m === 'P' ? 'T' : m === 'N' ? 'Z' : m);
+const EMOJI: Record<string, string> = { T: '🟩', Z: '🟥', '-': '⬜' };
+export const marksEmoji = (marks: string) => [...marks].map((m) => EMOJI[plainMark(m)] ?? '⬜').join('');
+export const MARK_LABEL: Record<string, string> = { T: 'right', Z: 'wrong', '-': 'no buzz' };
 
 export function shareText(number: number, me: DailyEntry) {
   return `Trivio Daily #${number} · ${me.points} pts\n${marksEmoji(me.marks)}\n${location.origin}/daily`;
