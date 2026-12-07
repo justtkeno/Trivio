@@ -7,9 +7,10 @@ import * as religion from './religion';
 import * as mythology from './mythology';
 import * as philosophy from './philosophy';
 import * as geography from './geography';
+import * as currentEvents from './current-events';
 
 /** More original questions, one file per category or topic: tossups plus lightning prompts. */
-const FILES: { TOSSUPS: Tossup[]; LIGHTNING: Tossup[] }[] = [literature, history, fineArts, musicals, religion, mythology, philosophy, geography];
+const FILES: { TOSSUPS: Tossup[]; LIGHTNING: Tossup[] }[] = [literature, history, fineArts, musicals, religion, mythology, philosophy, geography, currentEvents];
 
 export const MORE_TOSSUPS = FILES.flatMap((f) => f.TOSSUPS);
 export const MORE_LIGHTNING = FILES.flatMap((f) => f.LIGHTNING);
