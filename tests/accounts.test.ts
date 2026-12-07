@@ -459,7 +459,7 @@ describe('game results', () => {
     const room = new Room('TEST', io, { qbreader: provider() });
     const ann = room.join('Ann', undefined, { id: 'acct-ann', username: 'ann' }).playerId;
     room.join('Guest');
-    room.updateSettings(ann, { wpm: 600 });
+    room.updateSettings(ann, { wpm: 600, powers: true, negs: true });
     room.start(ann);
     await vi.advanceTimersByTimeAsync(0);
     while ((room.s.tossup?.revealed ?? 0) < 3) await vi.advanceTimersByTimeAsync(20);

@@ -21,7 +21,7 @@ async function negThenCorrect(settings: Record<string, unknown> = {}) {
   const host = room.join('Host').playerId;
   const pat = room.join('Pat').playerId;
   const quinn = room.join('Quinn').playerId;
-  room.updateSettings(host, { wpm: 600, readerRules: false, ...settings });
+  room.updateSettings(host, { wpm: 600, readerRules: false, powers: true, negs: true, ...settings });
   return { room, host, pat, quinn };
 }
 
