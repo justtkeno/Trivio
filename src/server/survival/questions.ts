@@ -27,16 +27,17 @@ export class SurvivalProvider implements QuestionProvider {
   constructor(private qbreader: QuestionProvider, private nextNum: () => number) {}
 
   async nextTossup(_filters: Filters, seen: Set<string>): Promise<Tossup | null> {
+    const difficulties = survivalDifficulties(this.nextNum());
     if (Date.now() >= SurvivalProvider.qbreaderDownUntil) {
       try {
-        const q = await this.qbreader.nextTossup({ ...ANY, difficulties: survivalDifficulties(this.nextNum()) }, seen);
+        const q = await this.qbreader.nextTossup({ ...ANY, difficulties }, seen);
         if (q && !seen.has(q.id)) return q;
       } catch {
         SurvivalProvider.qbreaderDownUntil = Date.now() + RETRY_MS;
       }
     }
-    // The built-in questions are all regular high school, so they're not filtered by difficulty.
-    return builtin.nextTossup(ANY, seen);
+    // Built-in questions at the same level while any are left, then any level (most are regular high school).
+    return (await builtin.nextTossup({ ...ANY, difficulties }, seen)) ?? builtin.nextTossup(ANY, seen);
   }
 
   async nextBonus() { return null; }

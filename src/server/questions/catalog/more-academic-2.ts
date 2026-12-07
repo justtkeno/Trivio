@@ -4,23 +4,13 @@ import { bn, tu } from './helpers';
 /** A third batch of original questions: four more tossups and two more bonuses in each academic category. */
 export const TOSSUPS: Tossup[] = [
   // ---------------- Literature ----------------
-  tu('lit-18', 'Literature', 'American Literature',
-    'In this novel, Myrtle Wilson is struck and killed by a yellow car outside her husband\'s garage in the "valley of ashes," over which a billboard showing the eyes of Doctor T. J. Eckleburg keeps watch. Its title character, born James Gatz, is later shot in his swimming pool by George Wilson. (*) Its narrator, Nick Carraway, rents a house next to a mansion in West Egg whose owner throws lavish parties and stares at a green light at the end of Daisy Buchanan\'s dock. For 10 points, name this 1925 F. Scott Fitzgerald novel.',
-    'The <b><u>Great Gatsby</u></b>', 1),
   tu('lit-19', 'Literature', 'British Literature',
     'In this play, a drunken porter imagines himself the gatekeeper of hell while ignoring a knocking at the gate. An army hides its numbers by carrying branches cut from Birnam Wood toward Dunsinane in this play. (*) The title character\'s wife sleepwalks while trying to wash an imaginary spot of blood from her hands, and he is killed by Macduff, who was "from his mother\'s womb untimely ripped." For 10 points, name this Shakespeare tragedy about a Scottish thane who murders King Duncan after hearing three witches\' prophecy.',
     '<b><u>Macbeth</u></b> [or The Tragedy of <b><u>Macbeth</u></b>]', 2),
   tu('lit-20', 'Literature', 'Classical Literature',
     'This poem opens by asking a goddess to sing of the rage of its central hero. Its second book contains a long "Catalogue of Ships" listing the forces of the invaders. Thetis asks Hephaestus to forge new armor for her son in this poem, including a famously described shield. (*) After his friend Patroclus is killed, its hero slays Hector and drags his body behind a chariot, until King Priam comes to beg for its return. For 10 points, name this Homeric epic set during the Trojan War.',
     '<b><u>Iliad</u></b> [or <b><u>Ilias</u></b>]', 2),
-  tu('lit-21', 'Literature', 'European Literature',
-    'In this novel, a clubfoot operation performed by a country doctor on the stableboy Hippolyte goes badly wrong and ends in an amputation. The pharmacist Homais is a pompous champion of progress in this novel. (*) Its title character, bored with her marriage to Charles, has affairs with Rodolphe and Léon, falls deep into debt to the merchant Lheureux, and poisons herself with arsenic. For 10 points, name this 1857 novel by Gustave Flaubert.',
-    '<b><u>Madame Bovary</u></b>', 4),
-
   // ---------------- History ----------------
-  tu('hist-18', 'History', 'European History',
-    'Before this clash, the winning army waited weeks at Saint-Valery for a favorable wind to cross the sea. The losing side had marched south after defeating Harald Hardrada at Stamford Bridge only days earlier. (*) Its events are shown on the Bayeux Tapestry, which seems to depict the English king being struck in the eye by an arrow. For 10 points, name this 1066 fight in which William of Normandy defeated Harold Godwinson, beginning the Norman Conquest of England.',
-    'Battle of <b><u>Hastings</u></b>', 2),
   tu('hist-19', 'History', 'American History',
     'This program was announced in a June 1947 commencement speech at Harvard University. The Soviet Union refused to take part in it and pressured Czechoslovakia and Poland to turn it down, offering its own Molotov Plan instead. (*) Officially called the European Recovery Program, this initiative sent about thirteen billion dollars of American aid to rebuild Western Europe after World War II. For 10 points, name this aid plan named for President Truman\'s Secretary of State.',
     '<b><u>Marshall Plan</u></b> [or <b><u>European Recovery Program</u></b> before mentioned]', 3),
@@ -32,12 +22,6 @@ export const TOSSUPS: Tossup[] = [
     '<b><u>Spartacus</u></b>', 2),
 
   // ---------------- Science ----------------
-  tu('sci-19', 'Science', 'Biology',
-    'The drug colchicine stops this process by blocking the formation of microtubules. During this process, sister chromatids are held together at the centromere until they are pulled apart during anaphase. (*) Its stages include prophase, metaphase, anaphase, and telophase, and it is usually followed by cytokinesis. For 10 points, name this kind of cell division that produces two genetically identical daughter cells, unlike meiosis.',
-    '<b><u>mitosis</u></b>', 2),
-  tu('sci-20', 'Science', 'Chemistry',
-    'Henry Moseley showed that this arrangement should be ordered by atomic number rather than atomic weight. Its creator left gaps for undiscovered elements such as "eka-aluminium," which was later found and named gallium. (*) Its columns are called groups and its rows are called periods, and its lanthanides and actinides are usually shown separately at the bottom. For 10 points, name this chart of all the chemical elements, first published by Dmitri Mendeleev in 1869.',
-    '<b><u>periodic table</u></b> [or <b><u>periodic table of the elements</u></b>]', 1),
   tu('sci-21', 'Science', 'Physics',
     'This scientist\'s Christmas Lectures at the Royal Institution included "The Chemical History of a Candle." Early in his career he discovered benzene and liquefied chlorine. He showed that a changing magnetic field creates an electric current, a discovery called electromagnetic induction. (*) The SI unit of capacitance is named for this scientist, as is a metal enclosure that blocks electric fields, called his cage. For 10 points, name this English scientist who built early electric motors and generators.',
     'Michael <b><u>Faraday</u></b>', 3),
@@ -46,19 +30,12 @@ export const TOSSUPS: Tossup[] = [
     '<b><u>plate tectonics</u></b> [accept <u>continental drift</u> before "Hess"]', 2),
 
   // ---------------- Fine Arts ----------------
-  tu('fa-17', 'Fine Arts', 'Visual Fine Arts',
-    'This artist\'s brother Theo supported him with money and received hundreds of his letters. He painted his bedroom in Arles several times and decorated a room there with sunflower paintings to welcome Paul Gauguin. After a quarrel with Gauguin, he cut off part of his own ear. (*) While staying at an asylum in Saint-Rémy, he painted a swirling night sky over a village with a cypress tree in the foreground. For 10 points, name this Dutch Post-Impressionist painter of "The Starry Night."',
-    'Vincent <b><u>van Gogh</u></b> [or Vincent Willem <b><u>van Gogh</u></b>]', 1),
   tu('fa-18', 'Fine Arts', 'Visual Fine Arts',
     'This painting was made with an experimental mix of tempera and oil on dry plaster, which caused it to start flaking within decades. A doorway was later cut through its lower center, removing part of the scene. (*) Located in the dining hall of the convent of Santa Maria delle Grazie in Milan, this mural shows the apostles reacting to news that one of them will betray Jesus. For 10 points, name this Leonardo da Vinci painting of Jesus\'s final meal with his disciples.',
     'The <b><u>Last Supper</u></b> [or Il <b><u>Cenacolo</u></b>; or L\'<b><u>Ultima Cena</u></b>]', 1),
   tu('fa-19', 'Fine Arts', 'Auditory Fine Arts',
     'This composer\'s final, unfinished work was a Requiem secretly commissioned for Count Walsegg and completed by his student Franz Xaver Süssmayr. As a child, he toured Europe with his sister Nannerl and his father Leopold. (*) He wrote the operas "Don Giovanni," "The Marriage of Figaro," and "The Magic Flute," and his works are catalogued with K numbers. For 10 points, name this Austrian Classical composer born in Salzburg.',
     'Wolfgang Amadeus <b><u>Mozart</u></b>', 1),
-  tu('fa-20', 'Fine Arts', 'Other Fine Arts',
-    'This work\'s second act takes place in the Land of Sweets and includes a "Waltz of the Flowers." Its composer used a newly invented keyboard instrument, the celesta, for one dancer\'s solo. (*) In this ballet, the godfather Drosselmeyer gives a girl named Clara a toy that defeats the Mouse King on Christmas Eve, and the Sugar Plum Fairy dances. For 10 points, name this Tchaikovsky ballet performed every holiday season.',
-    'The <b><u>Nutcracker</u></b> [or <b><u>Shchelkunchik</u></b>]', 1),
-
   // ---------------- Religion ----------------
   tu('rel-16', 'Religion', 'Religion',
     'The keys to this city\'s Church of the Holy Sepulchre have long been held by Muslim families, since several Christian churches share the building. The Dome of the Rock stands in this city on a site that Muslims call the Noble Sanctuary. (*) The Western Wall, a remnant of the Second Temple, is in this city\'s Old City. For 10 points, name this city holy to Jews, Christians, and Muslims, where Jesus was crucified.',
@@ -66,9 +43,6 @@ export const TOSSUPS: Tossup[] = [
   tu('rel-17', 'Religion', 'Religion',
     'These teachings were first given at the Deer Park near Sarnath in a sermon called "Setting in Motion the Wheel of the Dharma." The first of them says that life involves dukkha, or suffering. (*) The second identifies craving as the cause of suffering, the third says suffering can end, and the last lays out the Eightfold Path as the way to end it. For 10 points, name these central teachings of the Buddha.',
     '<b><u>Four Noble Truths</u></b> [or <b><u>catvāri āryasatyāni</u></b>]', 2),
-  tu('rel-18', 'Religion', 'Religion',
-    'This figure\'s wife Sarah laughed when she was told she would bear a son in her old age. He left the city of Ur of the Chaldees at God\'s command and traveled to Canaan. His son Ishmael is regarded as an ancestor of the Arabs. (*) God tested this patriarch by commanding him to sacrifice his son Isaac on Mount Moriah, though an angel stopped him. For 10 points, name this patriarch of the Jewish people, who is called Ibrahim in Islam.',
-    '<b><u>Abraham</u></b> [or <b><u>Ibrahim</u></b>; or <b><u>Abram</u></b>]', 1),
   tu('rel-19', 'Religion', 'Religion',
     'This god is often worshipped in the form of a lingam, and his mount is the bull Nandi. His wife Parvati is the mother of Ganesha, whose head this god cut off and replaced with an elephant\'s. (*) Often shown with a third eye, a cobra around his neck, and a crescent moon in his matted hair, this god performs the cosmic dance as Nataraja. For 10 points, name this Hindu god known as the Destroyer in the trinity with Brahma and Vishnu.',
     '<b><u>Shiva</u></b> [or <b><u>Siva</u></b>; or <b><u>Mahadeva</u></b>; accept <b><u>Nataraja</u></b> before mentioned]', 2),
@@ -80,17 +54,11 @@ export const TOSSUPS: Tossup[] = [
   tu('myth-17', 'Mythology', 'Mythology',
     'During this event, wolves swallow the sun and moon, and the ship Naglfar, made from dead men\'s fingernails, sets sail. Heimdall blows the horn Gjallarhorn to announce it. Afterward, a new world rises from the sea and a few gods survive. (*) In this event, Odin is swallowed by the wolf Fenrir, and Thor kills the Midgard Serpent but dies from its venom. For 10 points, name this Norse "twilight of the gods," the final battle that ends the world.',
     '<b><u>Ragnarök</u></b> [or <b><u>Ragnarok</u></b>; or <b><u>Ragnarøkkr</u></b>; or <b><u>Götterdämmerung</u></b>]', 3),
-  tu('myth-18', 'Mythology', 'Mythology',
-    'This goddess tricked the sun god Ra into revealing his secret name by making a snake that bit him. She hid in the papyrus marshes of the Nile Delta to raise her son in safety. (*) After her husband was killed and cut into pieces by Set, this goddess gathered the pieces and revived him long enough to conceive Horus. For 10 points, name this Egyptian goddess, the wife of Osiris.',
-    '<b><u>Isis</u></b> [or <b><u>Aset</u></b>; or <b><u>Eset</u></b>]', 2),
   tu('myth-19', 'Mythology', 'Mythology',
     'This figure was mortally wounded by Mordred at the Battle of Camlann, after which Sir Bedivere threw his sword back into a lake. He was then carried away to the island of Avalon to heal. (*) This king proved his right to rule by pulling a sword from a stone, and he gathered his knights at a Round Table in Camelot. For 10 points, name this legendary British king, the husband of Guinevere.',
     'King <b><u>Arthur</u></b> [or <b><u>Arthur</u></b> Pendragon]', 1),
 
   // ---------------- Philosophy ----------------
-  tu('phil-16', 'Philosophy', 'Philosophy',
-    'This thinker\'s "Five Ways" include arguments from motion and from contingency for the existence of God. Nicknamed "the Dumb Ox" by classmates for his size and quiet manner, he studied under Albertus Magnus. (*) This Dominican friar tried to bring together the philosophy of Aristotle and Christian theology in his unfinished "Summa Theologica." For 10 points, name this 13th-century Italian saint and philosopher.',
-    'Thomas <b><u>Aquinas</u></b> [or Saint Thomas <b><u>Aquinas</u></b>; or Tommaso d\'<b><u>Aquino</u></b>]', 3),
   tu('phil-17', 'Philosophy', 'Philosophy',
     'This philosopher argued that death is nothing to us, since when death is present, we no longer exist. He taught in a garden in Athens that welcomed women and slaves. (*) He held that pleasure, understood as the absence of bodily pain and mental disturbance, or ataraxia, is the highest good. For 10 points, name this Greek philosopher whose name is now linked with a love of fine food and drink.',
     '<b><u>Epicurus</u></b>', 3),
@@ -147,12 +115,6 @@ export const TOSSUPS: Tossup[] = [
   tu('pop-18', 'Pop Culture', 'Movies',
     'Andy Serkis used motion capture to play a creature in these films, which were shot in New Zealand with a score by Howard Shore. Elijah Wood starred in them as a hobbit who carries a dangerous piece of jewelry to Mount Doom. (*) The final film in this series won all eleven Academy Awards it was nominated for, including Best Picture. For 10 points, name this Peter Jackson film trilogy that includes "The Fellowship of the Ring" and "The Return of the King."',
     '<b><u>The Lord of the Rings</u></b> [or <b><u>LOTR</u></b>]', 1),
-  tu('pop-19', 'Pop Culture', 'Music',
-    'This singer has won more Grammy Awards than any other artist, including Album of the Year for "Cowboy Carter." She released the visual album "Lemonade" in 2016. (*) She first became famous as the lead singer of Destiny\'s Child and later released solo hits such as "Crazy in Love" and "Single Ladies (Put a Ring on It)." For 10 points, name this singer married to Jay-Z.',
-    '<b><u>Beyoncé</u></b> [or <b><u>Beyonce</u></b>; or <b><u>Beyoncé</u></b> Giselle Knowles-Carter]', 1),
-  tu('pop-20', 'Pop Culture', 'Sports',
-    'This boxer used a "rope-a-dope" strategy to wear down George Foreman in the "Rumble in the Jungle" in Zaire. He was stripped of his title in 1967 after refusing to be drafted during the Vietnam War. (*) Born Cassius Clay, he won Olympic gold in 1960 and promised to "float like a butterfly, sting like a bee." For 10 points, name this three-time heavyweight champion known as "The Greatest."',
-    '<b><u>Muhammad Ali</u></b> [or Cassius <b><u>Clay</u></b> before mentioned]', 1),
   tu('pop-21', 'Pop Culture', 'Television',
     'This show\'s original British version was created by Ricky Gervais and Stephen Merchant. In its American version, a salesman puts his coworker\'s stapler in Jell-O, and a beet farmer serves as assistant to the regional manager. (*) Steve Carell starred as the boss of the Scranton branch of a paper company in this mockumentary sitcom. For 10 points, name this series about Dunder Mifflin employees such as Jim, Pam, and Dwight.',
     'The <b><u>Office</u></b>', 1),

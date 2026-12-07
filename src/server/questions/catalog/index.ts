@@ -10,6 +10,13 @@ import * as tAnimals from './topics-animals';
 import * as tHeroes from './topics-superheroes';
 import * as tMemes from './topics-memes';
 import * as tMinecraft from './topics-minecraft';
+import * as lvLit from './levels-lit-myth-phil';
+import * as lvHist from './levels-history-geo-events';
+import * as lvSci from './levels-science-other-social';
+import * as lvArts from './levels-arts-religion-pop';
+
+/** Graded questions: every category at every difficulty, 1 (Middle School) to 10 (Open). */
+const LEVEL_FILES = [lvLit, lvHist, lvSci, lvArts];
 
 const TOPIC_FILES = [tFood, tAnimals, tHeroes, tMemes, tMinecraft];
 /** Lightning prompts written for the topics (lightning.ts adds them to the lightning round). */
@@ -25,11 +32,11 @@ export const TOPIC_TAGS: Record<string, string[]> = {
   'cat-t-ss-3': ['economics'], 'cat-t-ss-4': ['economics'], 'cat-t-ss-5': ['economics'], 'cat-b-ss-1': ['economics'], 'cat-b-ss-4': ['economics'],
   'cat-t-ss-1': ['psychology'], 'cat-t-ss-2': ['psychology'], 'cat-t-ss-6': ['psychology'], 'cat-t-ss-7': ['psychology'], 'cat-t-ss-12': ['psychology'],
   'cat-b-ss-2': ['psychology'], 'cat-b-ss-3': ['psychology'],
-  'cat-t-oa-13': ['math'], 'cat-t-oa-15': ['math', 'tech'], 'cat-t-oa-14': ['tech'], 'cat-t-ss-13': ['economics'], 'cat-t-ss-14': ['economics'], 'cat-t-sci-17': ['space'], 'cat-t-oa-17': ['math'], 'cat-t-oa-18': ['math'], 'cat-t-oa-19': ['math'], 'cat-t-ss-17': ['economics'], 'cat-t-ss-16': ['psychology'],
+  'cat-t-oa-13': ['math'], 'cat-t-oa-17': ['math'], 'cat-t-oa-18': ['math'], 'cat-t-oa-19': ['math'], 'cat-t-ss-17': ['economics'], 'cat-t-ss-16': ['psychology'],
   'cat-b-ss-5': ['psychology'], 'cat-b-ss-6': ['economics'], 'cat-b-oa-5': ['math'], 'cat-b-sci-7': ['space'], 'cat-t-pop-22': ['tech'],
   'cat-t-pop-11': ['minecraft'], 'cat-t-pop-10': ['memes'], 'cat-b-pop-4': ['memes'], 'cat-b-pop-movies-1': ['superheroes'],
 };
 const tag = <T extends Tossup | Bonus>(q: T): T => (TOPIC_TAGS[q.id] ? { ...q, topics: [...(q.topics ?? []), ...TOPIC_TAGS[q.id]] } : q);
 
-export const CATALOG_TOSSUPS = [...lit.TOSSUPS, ...history.TOSSUPS, ...science.TOSSUPS, ...arts.TOSSUPS, ...more.TOSSUPS, ...more2.TOSSUPS, ...topics.TOSSUPS, ...TOPIC_FILES.flatMap((f) => f.TOSSUPS)].map(tag);
-export const CATALOG_BONUSES = [...lit.BONUSES, ...history.BONUSES, ...science.BONUSES, ...arts.BONUSES, ...more.BONUSES, ...more2.BONUSES, ...topics.BONUSES, ...TOPIC_FILES.flatMap((f) => f.BONUSES)].map(tag);
+export const CATALOG_TOSSUPS = [...lit.TOSSUPS, ...history.TOSSUPS, ...science.TOSSUPS, ...arts.TOSSUPS, ...more.TOSSUPS, ...more2.TOSSUPS, ...topics.TOSSUPS, ...TOPIC_FILES.flatMap((f) => f.TOSSUPS), ...LEVEL_FILES.flatMap((f) => f.TOSSUPS)].map(tag);
+export const CATALOG_BONUSES = [...lit.BONUSES, ...history.BONUSES, ...science.BONUSES, ...arts.BONUSES, ...more.BONUSES, ...more2.BONUSES, ...topics.BONUSES, ...TOPIC_FILES.flatMap((f) => f.BONUSES), ...LEVEL_FILES.flatMap((f) => f.BONUSES)].map(tag);
