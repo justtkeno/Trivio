@@ -194,15 +194,13 @@ export function QuestionSkeleton() {
   );
 }
 
-/** Hairline along the top of the question card: how much has been read. After the tossup, a tick marks the (*). */
-function ReadLine({ read, total, power }: { read: number; total: number; power?: number | null }) {
+/** Hairline along the top of the question card: how much has been read. */
+function ReadLine({ read, total }: { read: number; total: number }) {
   if (!total) return null;
-  const pct = (n: number) => `${Math.min(100, (n / total) * 100)}%`;
   // Scaled, not resized: a width change re-lays out the whole page on every frame of the transition.
   return (
     <div className="read-line" aria-hidden="true">
       <div className="read-fill" style={{ transform: `scaleX(${Math.min(1, read / total)})` }} />
-      {power != null && power > 0 && <span className="read-power" style={{ left: pct(power) }} />}
     </div>
   );
 }
@@ -233,18 +231,17 @@ function Countdown({ deadline, total, ticks, frozen }: { deadline: number | null
 }
 
 /**
- * Where everyone buzzed, drawn on a strip the length of the question. The power zone is shaded,
- * and during reading a cursor shows how far the reader has got.
+ * Where everyone buzzed, drawn on a strip the length of the question. During reading a cursor shows how far the
+ * reader has got.
  */
-export function BuzzMap({ buzzes, totalWords, powerIndex, revealed, order }: {
-  buzzes: BuzzMarker[]; totalWords: number; powerIndex?: number | null; revealed?: number; order?: string[];
+export function BuzzMap({ buzzes, totalWords, revealed, order }: {
+  buzzes: BuzzMarker[]; totalWords: number; revealed?: number; order?: string[];
 }) {
   if (!totalWords) return null;
   const pct = (i: number) => `${Math.min(100, (i / totalWords) * 100)}%`;
   return (
     <div className="buzzmap" role="img" aria-label={`Buzzes: ${buzzes.map((b) => `${b.playerName} at word ${b.wordIndex} of ${totalWords}`).join(', ') || 'none'}`}>
       <div className="bm-track">
-        {powerIndex !== undefined && powerIndex !== null && <div className="bm-power" style={{ width: pct(powerIndex) }} />}
         {revealed !== undefined && <div className="bm-read" style={{ transform: `scaleX(${Math.min(1, revealed / totalWords)})` }} />}
         {buzzes.map((b, i) => (
           <div key={i} className={`bm-pin r-${b.result}`} style={{ left: pct(b.wordIndex), ['--pc' as string]: colorFor(b.playerId, order) }} title={`${b.playerName}: ${b.given || '…'} (${resultLabel[b.result]})`}>
@@ -253,7 +250,7 @@ export function BuzzMap({ buzzes, totalWords, powerIndex, revealed, order }: {
           </div>
         ))}
       </div>
-      <div className="bm-scale"><span>start</span>{powerIndex ? <span className="bm-star" style={{ left: pct(powerIndex) }}>(*)</span> : null}<span>end</span></div>
+      <div className="bm-scale"><span>start</span><span>end</span></div>
     </div>
   );
 }
@@ -320,7 +317,7 @@ export function TossupCard({ s }: { s: PublicState }) {
 
   return (
     <div className={`card tossup ${s.phase === 'reading' ? 'is-live' : ''}`}>
-      {!hidden && <ReadLine read={ended ? t.totalWords : t.revealed.length} total={t.totalWords} power={ended ? t.powerIndex : null} />}
+      {!hidden && <ReadLine read={ended ? t.totalWords : t.revealed.length} total={t.totalWords} />}
       <div className="meta">
         <span className="tag">{s.settings.source === 'lightning' ? <><Icon name="bolt" /> Lightning {t.num}</> : `Tossup ${t.num}`}{!s.daily && !s.survival && s.settings.gameLength ? ` of ${s.settings.gameLength}` : ''}</span>
         {t.topic ? <CategoryChip category={t.topic.name} icon={t.topic.icon} /> : <CategoryChip category={t.category} sub={t.subcategory} />}
@@ -341,10 +338,9 @@ export function TossupCard({ s }: { s: PublicState }) {
         <p className={`qtext ${teleprompter ? 'prompter' : ''}`}>
           {words.map((w, i) => {
             const read = i < t.revealed.length;
-            const inPower = t.powerIndex !== undefined && t.powerIndex !== null && i < t.powerIndex;
-            const cls = [teleprompter && !read && !own ? 'unread' : '', teleprompter && i === t.revealed.length - 1 ? 'cursor' : '', (ended || teleprompter) && inPower ? 'power' : '', !teleprompter ? 'w' : '', own && !read && i + 1 < words.length ? 'markable' : ''].join(' ');
+            const cls = [teleprompter && !read && !own ? 'unread' : '', teleprompter && i === t.revealed.length - 1 ? 'cursor' : '', !teleprompter ? 'w' : '', own && !read && i + 1 < words.length ? 'markable' : ''].join(' ');
             return (
-              <QWord key={i} w={w} cls={cls} markers={byWord.get(i) ?? NO_MARKERS} star={!!(ended || teleprompter) && t.powerIndex === i}
+              <QWord key={i} w={w} cls={cls} markers={byWord.get(i) ?? NO_MARKERS}
                 jumpTo={teleprompter && !read && s.phase === 'reading' && (!own || i + 1 < words.length) ? i + 1 : 0} newestRef={teleprompter && i === t.revealed.length - 1 ? setNewest : undefined} />
             );
           })}
@@ -363,7 +359,7 @@ export function TossupCard({ s }: { s: PublicState }) {
       {!ended && !r.isReader && s.peek?.tossup && (
         <div className="peek" title="Only you can see this"><Icon name="eye" /> <span dangerouslySetInnerHTML={{ __html: s.peek.tossup }} /></div>
       )}
-      {ended && t.buzzes.length > 0 && <BuzzMap buzzes={t.buzzes} totalWords={t.totalWords} powerIndex={t.powerIndex} order={s.players.map((p) => p.id)} />}
+      {ended && t.buzzes.length > 0 && <BuzzMap buzzes={t.buzzes} totalWords={t.totalWords} order={s.players.map((p) => p.id)} />}
 
       {s.phase === 'reading' && t.deadline && !t.paused && (
         <div className="status"><span>Last chance to buzz</span><Countdown deadline={t.deadline} total={buzzWindowSeconds(s.settings)} frozen={s.paused} /></div>
@@ -382,8 +378,8 @@ const NO_MARKERS: BuzzMarker[] = [];
  * One word of the question. Memoized: a new word arriving changes nothing about the words before it, so React
  * skips them instead of redoing the whole question for every word (which grew with each word of a long tossup).
  */
-const QWord = memo(function QWord({ w, cls, markers, star, jumpTo, newestRef }: {
-  w: string; cls: string; markers: BuzzMarker[]; star: boolean;
+const QWord = memo(function QWord({ w, cls, markers, jumpTo, newestRef }: {
+  w: string; cls: string; markers: BuzzMarker[];
   /** Reader: clicking an unread word moves the cursor to it (word number), 0 when it can't. */
   jumpTo: number;
   newestRef?: (el: HTMLSpanElement | null) => void;
@@ -391,7 +387,6 @@ const QWord = memo(function QWord({ w, cls, markers, star, jumpTo, newestRef }: 
   return (
     <span>
       {markers.map((m, j) => <Marker key={j} m={m} />)}
-      {star && <span className="pmark">(*)</span>}
       <span className={cls} onClick={jumpTo ? () => act('game:revealTo', jumpTo) : undefined} title={jumpTo ? 'Jump the cursor here' : undefined}>{w}</span>{' '}
       {newestRef && <span className="read-end" ref={newestRef} />}
     </span>
@@ -448,7 +443,7 @@ function BuzzStatus({ s }: { s: PublicState }) {
 
 function EndSummary({ s }: { s: PublicState }) {
   const t = s.tossup!;
-  const winner = t.buzzes.find((b) => b.result === 'power' || b.result === 'ten');
+  const winner = t.buzzes.find((b) => b.result === 'ten');
   const who = (b: BuzzMarker) => (b.playerId === s.you ? 'You' : b.playerName);
   const value = (n: number) => (t.bounty ? n * 2 : n);
   const said = (b: BuzzMarker) => (b.given ? ` “${b.given}”` : '');
@@ -456,18 +451,12 @@ function EndSummary({ s }: { s: PublicState }) {
     <div className="end-line">
       {winner ? (
         <span>
-          {winner.result === 'power'
-            ? <><b>{who(winner)}</b> got it{said(winner)} before the (*), so it’s a <span className="nw">power<Info term="power" /></span>: <b>+{value(s.settings.powerValue)}</b>{t.bounty ? ' (doubled, bounty)' : ''}.</>
-            : <><b>{who(winner)}</b> got it{said(winner)}: <b>+{value(s.settings.tenValue)}</b>{t.bounty ? ' (doubled, bounty)' : ''}.</>}
+          <b>{who(winner)}</b> got it{said(winner)}: <b>+{value(s.settings.tenValue)}</b>{t.bounty ? ' (doubled, bounty)' : ''}.
           {winner.correctedTo && <span className="corrected"> Close enough: read as <b>{winner.correctedTo}</b>.</span>}
         </span>
       ) : <span className="muted">Nobody got this one, so no points.</span>}
-      {t.buzzes.filter((b) => b.result === 'neg' || b.result === 'zero').map((b, i) => (
-        <span key={i} className="muted end-miss">
-          {' '}{who(b)} said{said(b) || ' nothing'}{b.result === 'neg'
-            ? <> before the question finished, so it’s a <span className="nw">neg<Info term="neg" /></span>: <b>{String(s.settings.negValue).replace('-', '−')}</b>.</>
-            : <> after the question ended: wrong, but no points lost.</>}
-        </span>
+      {t.buzzes.filter((b) => b.result === 'zero').map((b, i) => (
+        <span key={i} className="muted end-miss">{' '}{who(b)} said{said(b) || ' nothing'}: wrong, no points.</span>
       ))}
     </div>
   );

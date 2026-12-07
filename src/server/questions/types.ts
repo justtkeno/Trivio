@@ -3,7 +3,7 @@ import { stripHtml } from '../game/text';
 
 export interface Tossup {
   id: string;
-  /** Plain text, may contain the (*) power marker. */
+  /** Plain text. A (*) mark (as in tournament packets) is left out when read. */
   question: string;
   /** Answer line, may contain <b>/<u> markup for required parts. */
   answer: string;

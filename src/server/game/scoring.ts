@@ -2,7 +2,7 @@ import type { BuzzKind, CategoryStats, PlayerStats, Ruling, Settings } from '../
 
 export interface ParsedTossup {
   words: string[];
-  /** Number of words before the (*) power marker, or null when there is none. */
+  /** Number of words before the (*) mark (taken out of the words), or null. Only used to put it back in a report. */
   powerIndex: number | null;
 }
 
@@ -23,26 +23,9 @@ export function parseTossupText(text: string): ParsedTossup {
   return { words, powerIndex };
 }
 
-type ScoreSettings = Pick<Settings, 'powers' | 'negs' | 'powerValue' | 'tenValue' | 'negValue'>;
-
-/**
- * Score a tossup buzz. `revealed` is how many words had been read when the player buzzed.
- * A buzz is in power while the (*) has not been passed (revealed <= powerIndex);
- * a wrong answer is a neg only if the question was not finished.
- */
-export function scoreTossup(
-  correct: boolean,
-  revealed: number,
-  totalWords: number,
-  powerIndex: number | null,
-  s: ScoreSettings,
-): { points: number; kind: BuzzKind } {
-  if (correct) {
-    if (s.powers && powerIndex !== null && revealed <= powerIndex) return { points: s.powerValue, kind: 'power' };
-    return { points: s.tenValue, kind: 'ten' };
-  }
-  if (s.negs && revealed < totalWords) return { points: s.negValue, kind: 'neg' };
-  return { points: 0, kind: 'zero' };
+/** Score a tossup buzz: a correct answer earns the tossup value, a wrong one 0, wherever the buzz came. */
+export function scoreTossup(correct: boolean, s: Pick<Settings, 'tenValue'>): { points: number; kind: BuzzKind } {
+  return correct ? { points: s.tenValue, kind: 'ten' } : { points: 0, kind: 'zero' };
 }
 
 export interface HeardEntry {
@@ -59,10 +42,10 @@ export interface Adjustment {
   num?: number;
 }
 
-const emptyCat = (): CategoryStats => ({ heard: 0, points: 0, powers: 0, tens: 0, negs: 0 });
+const emptyCat = (): CategoryStats => ({ heard: 0, points: 0, tens: 0 });
 
 export function emptyStats(): PlayerStats {
-  return { points: 0, powers: 0, tens: 0, negs: 0, buzzes: 0, heard: 0, avgCorrectDepth: null, categories: {} };
+  return { points: 0, tens: 0, buzzes: 0, heard: 0, avgCorrectDepth: null, categories: {} };
 }
 
 /** Derive every player's stats from the rulings log, so host overrides stay consistent. */
@@ -93,9 +76,7 @@ export function computePlayerStats(
     st.buzzes++;
     st.points += r.points;
     c.points += r.points;
-    if (r.kind === 'power') { st.powers++; c.powers++; }
-    if (r.kind === 'ten') { st.tens++; c.tens++; }
-    if (r.kind === 'neg') { st.negs++; c.negs++; }
+    if (r.correct) { st.tens++; c.tens++; }
     if (r.correct && r.totalWords) depths[r.playerId].push(Math.min(1, (r.wordIndex ?? 0) / r.totalWords));
   }
   for (const a of adjustments) if (out[a.playerId]) out[a.playerId].points += a.delta;

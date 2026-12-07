@@ -32,12 +32,9 @@ export interface Settings {
   bonusSeconds: number;
   /** Seconds players may still buzz after the last word is read. */
   deadSeconds: number;
-  powers: boolean;
-  negs: boolean;
   bonuses: boolean;
-  powerValue: number;
+  /** Points for a correct tossup answer (a wrong one is always 0). */
   tenValue: number;
-  negValue: number;
   bonusPartValue: number;
   source: SourceKind;
   filters: Filters;
@@ -51,8 +48,7 @@ export interface Settings {
   bigScreenWords?: boolean;
   /**
    * Only matters while a reader is online: the reader reads at their own pace and presses Done reading. Nothing moves
-   * on its own, players only listen, and they can buzz at any point. The server can't know which word the reader had
-   * reached, so powers and negs are off while it's on (turning it on turns them off). Only the reader changes it.
+   * on its own, players only listen, and they can buzz at any point. Only the reader changes it.
    * Missing (rooms saved before it existed) means off.
    */
   ownPace?: boolean;
@@ -62,7 +58,7 @@ export interface Settings {
   topicVote: boolean;
   /** Tossups in a game; the game ends after the last one (and its bonus). 0 = no limit. */
   gameLength: number;
-  /** Now and then a tossup is a bounty: worth double for a correct answer (negs stay the same). Marked before it's read. */
+  /** Now and then a tossup is a bounty: worth double for a correct answer. Marked before it's read. */
   bounty: boolean;
 }
 
@@ -72,12 +68,8 @@ export const DEFAULT_SETTINGS: Settings = {
   answerSeconds: 10,
   bonusSeconds: 20,
   deadSeconds: 5,
-  powers: false,
-  negs: false,
   bonuses: false,
-  powerValue: 15,
   tenValue: 10,
-  negValue: -5,
   bonusPartValue: 10,
   source: 'qbreader',
   filters: { categories: [], subcategories: [], topics: [], difficulties: [] },
@@ -107,6 +99,7 @@ export function stepKey(phase: Phase, tossupNum: number, bonusNum: number, bonus
   return `${phase}:${tossupNum}:${bonusNum}:${bonusDone ? 1 : 0}:${voting ? 1 : 0}`;
 }
 
+/** 'ten' right, 'zero' wrong. 'power' and 'neg' only appear in games played before powers and negs were removed. */
 export type BuzzKind = 'power' | 'ten' | 'neg' | 'zero';
 export type Verdict = 'correct' | 'prompt' | 'incorrect';
 
@@ -133,16 +126,17 @@ export interface BuzzMarker {
 export interface CategoryStats {
   heard: number;
   points: number;
-  powers: number;
+  /** Saved games only: from before powers and negs were removed (live stats leave them out). */
+  powers?: number;
+  /** Correct answers. */
   tens: number;
-  negs: number;
+  negs?: number;
 }
 
 export interface PlayerStats {
   points: number;
-  powers: number;
+  /** Correct answers. */
   tens: number;
-  negs: number;
   buzzes: number;
   heard: number;
   /** Mean fraction (0..1) of the question read at correct buzzes, or null. */
@@ -187,7 +181,7 @@ export const BOT_SKILLS: Record<BotSkill, { label: string; blurb: string }> = {
   easy: { label: 'Easy', blurb: 'Buzzes late, misses a lot' },
   medium: { label: 'Medium', blurb: 'A solid high-schooler' },
   hard: { label: 'Hard', blurb: 'Strong player, early buzzes' },
-  expert: { label: 'Expert', blurb: 'Powers often, rarely wrong' },
+  expert: { label: 'Expert', blurb: 'Buzzes very early, rarely wrong' },
 };
 
 export interface PublicTeam {
@@ -215,7 +209,6 @@ export interface PublicTossup {
   totalWords: number;
   /** Full text and answer: present for the reader always, for everyone once the tossup ends. */
   words?: string[];
-  powerIndex?: number | null;
   answerHtml?: string;
   /** Once the tossup ends: the answer line, read the way the checker reads it, and why this viewer's misses missed. */
   answerKey?: AnswerKey;
@@ -288,7 +281,6 @@ export interface Ruling {
   kind?: BuzzKind;
   wordIndex?: number;
   totalWords?: number;
-  powerIndex?: number | null;
   partIndex?: number;
   /** Set when auto-check accepted a misspelling: what the answer was read as. */
   correctedTo?: string;
@@ -315,6 +307,7 @@ export interface ReviewItem {
   subcategory: string;
   setName?: string;
   words: string[];
+  /** Where the question's (*) was, so a report can quote the question as written. Not shown. */
   powerIndex: number | null;
   answerHtml: string;
   buzzes: BuzzMarker[];
@@ -400,7 +393,7 @@ export interface DailyEntry {
   powers: number;
   tens: number;
   negs: number;
-  /** One mark per tossup: P power, T ten, N neg, Z wrong without a neg, - no buzz. */
+  /** One mark per tossup: T right, Z wrong, - no buzz (P power and N neg in days before they were removed). */
   marks: string;
   depth: number | null;
 }
@@ -460,7 +453,7 @@ export interface UpcomingTossup {
   difficulty?: number;
   setName?: string;
   year?: number;
-  /** Full question text with the (*) power mark. */
+  /** Full question text, with its (*) mark if it had one. */
   text: string;
   answerHtml: string;
 }

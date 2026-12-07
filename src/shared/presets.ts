@@ -15,20 +15,20 @@ export const PRESET_NAME_MAX = 30;
 /** Built-in presets. They set only the rules they're about (Party also picks free-for-all). */
 export const DEFAULT_PRESETS: (Preset & { blurb: string })[] = [
   {
-    id: 'casual', name: 'Casual', blurb: 'Relaxed: no penalty for wrong answers, extra time to answer.',
-    settings: { powers: true, negs: false, bonuses: false, bounty: false, topicVote: false, wpm: 180, answerSeconds: 12, deadSeconds: 6, gameLength: 20 },
+    id: 'casual', name: 'Casual', blurb: 'Relaxed: a slower read and extra time to answer.',
+    settings: { bonuses: false, bounty: false, topicVote: false, wpm: 180, answerSeconds: 12, deadSeconds: 6, gameLength: 20 },
   },
   {
-    id: 'tournament', name: 'Tournament rules', blurb: 'Standard quiz bowl scoring: powers, negs and bonuses.',
-    settings: { powers: true, powerValue: 15, tenValue: 10, negs: true, negValue: -5, bonuses: true, bonusPartValue: 10, bonusSeconds: 20, bounty: false, topicVote: false, wpm: 220, answerSeconds: 7, deadSeconds: 5, gameLength: 20 },
+    id: 'tournament', name: 'Tournament rules', blurb: 'Like a real match: bonuses, a quicker read and less time to answer.',
+    settings: { tenValue: 10, bonuses: true, bonusPartValue: 10, bonusSeconds: 20, bounty: false, topicVote: false, wpm: 220, answerSeconds: 7, deadSeconds: 5, gameLength: 20 },
   },
   {
     id: 'quick10', name: 'Quick 10', blurb: 'A fast 10-tossup game.',
-    settings: { powers: true, negs: true, bonuses: false, bounty: false, topicVote: false, wpm: 240, answerSeconds: 8, deadSeconds: 4, gameLength: 10 },
+    settings: { bonuses: false, bounty: false, topicVote: false, wpm: 240, answerSeconds: 8, deadSeconds: 4, gameLength: 10 },
   },
   {
-    id: 'party', name: 'Party', blurb: 'Everyone for themselves, vote on topics, and bounty tossups worth double.',
-    settings: { mode: 'ffa', topicVote: true, bounty: true, powers: true, negs: false, bonuses: false, wpm: 200, answerSeconds: 10, deadSeconds: 5, gameLength: 20 },
+    id: 'party', name: 'Party', blurb: 'Everyone for themselves, and players vote on the next topic.',
+    settings: { mode: 'ffa', topicVote: true, bounty: false, bonuses: false, wpm: 200, answerSeconds: 10, deadSeconds: 5, gameLength: 20 },
   },
 ];
 
@@ -36,8 +36,8 @@ export const DEFAULT_PRESETS: (Preset & { blurb: string })[] = [
  *  host's topics and an uploaded packet. */
 export const DEFAULT_RULES: PresetSettings = (({ source: _s, filters: _f, ...rules }) => rules)(DEFAULT_SETTINGS);
 
-const NUMBERS = ['wpm', 'answerSeconds', 'bonusSeconds', 'deadSeconds', 'powerValue', 'tenValue', 'negValue', 'bonusPartValue', 'gameLength'] as const;
-const FLAGS = ['powers', 'negs', 'bonuses', 'showTextToPlayers', 'readerRules', 'topicVote', 'bounty'] as const;
+const NUMBERS = ['wpm', 'answerSeconds', 'bonusSeconds', 'deadSeconds', 'tenValue', 'bonusPartValue', 'gameLength'] as const;
+const FLAGS = ['bonuses', 'showTextToPlayers', 'readerRules', 'topicVote', 'bounty'] as const;
 const strings = (v: unknown, max: number) => (Array.isArray(v) ? v.map(String).map((x) => x.slice(0, 60)).slice(0, max) : []);
 
 /** Keeps only known rules with the right types. The room still clamps every number when a preset is applied. */
@@ -98,13 +98,11 @@ function normalize(k: string, v: unknown) {
   return { c: [...f.categories].sort(), s: [...f.subcategories].sort(), t: f.noTopics ? 'off' : [...(f.topics ?? [])].sort(), d: [...f.difficulties].sort(), a: f.minYear ?? null, b: f.maxYear ?? null };
 }
 
-/** One line in plain words: "Powers 15 · negs −5 · bonuses · 20 tossups · 220 wpm". */
+/** One line in plain words: "teams · bonuses · 20 tossups · 220 wpm". */
 export function presetSummary(p: PresetSettings): string {
   const parts: string[] = [];
   if (p.mode === 'teams') parts.push('teams');
   if (p.topicVote) parts.push('topic voting');
-  if (p.powers !== undefined) parts.push(p.powers ? `powers${p.powerValue !== undefined ? ` ${p.powerValue}` : ''}` : 'no powers');
-  if (p.negs !== undefined) parts.push(p.negs ? `negs${p.negValue !== undefined ? ` ${String(p.negValue).replace('-', '−')}` : ''}` : 'no negs');
   if (p.bonuses) parts.push('bonuses');
   if (p.bounty) parts.push('bounty tossups');
   if (p.gameLength !== undefined) parts.push(p.gameLength ? `${p.gameLength} tossups` : 'no set length');

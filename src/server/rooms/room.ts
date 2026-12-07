@@ -46,7 +46,7 @@ const fail = (msg: string): never => { throw new ActionError(msg); };
 /** The bounty dice. Tests swap `next` to make bounties predictable. */
 export const bountyRandom = { next: () => Math.random() };
 
-/** A bounty tossup doubles what a correct answer earns; negs and zeros stay as they are. */
+/** A bounty tossup doubles what a correct answer earns; a wrong answer still scores 0. */
 const withBounty = (r: { points: number; kind: BuzzKind }, bounty: boolean) => (bounty && r.points > 0 ? { ...r, points: r.points * 2 } : r);
 
 const SETTING_LABELS: [keyof Settings, string, string][] = [
@@ -54,12 +54,8 @@ const SETTING_LABELS: [keyof Settings, string, string][] = [
   ['answerSeconds', 'answer time', ' s'],
   ['deadSeconds', 'buzz window after the question', ' s'],
   ['bonusSeconds', 'bonus time', ' s per part'],
-  ['powers', 'powers', ''],
-  ['negs', 'negs', ''],
   ['bonuses', 'bonuses', ''],
-  ['powerValue', 'power value', ''],
   ['tenValue', 'tossup value', ''],
-  ['negValue', 'neg value', ''],
   ['bonusPartValue', 'bonus part value', ''],
   ['showTextToPlayers', 'follow-along words for players', ''],
   ['bigScreenWords', 'words on the big screen', ''],
@@ -86,7 +82,7 @@ export const TIMING = {
   /**
    * A client may claim it buzzed before a word only if that word went out at most this long ago. The window is
    * sized to the player's own measured connection (`lagAllowance`): an honest claim is never older than about one
-   * round trip, so a fast connection can't claim the whole window to win close buzzes and extra powers.
+   * round trip, so a fast connection can't claim the whole window to win close buzzes.
    */
   maxLagMs: 1200,
   /** The smallest window, and the extra on top of 1.5 round trips (jitter, a word arriving mid-press). */
@@ -280,7 +276,7 @@ export interface DailyInfo { day: string; number: number; total: number; playerK
 export interface DailyOutcome {
   day: string; playerKey: string; playerId: string; name: string; accountId?: string;
   points: number; powers: number; tens: number; negs: number;
-  /** One mark per tossup: P power, T ten, N neg, Z wrong without a neg, - no buzz. */
+  /** One mark per tossup: T right, Z wrong, - no buzz. powers and negs are always 0 (kept for older records). */
   marks: string;
   /** Average fraction of the question heard before correct buzzes (lower is earlier). */
   depth: number | null;
@@ -289,7 +285,7 @@ export interface DailyOutcome {
 export interface SurvivalInfo {
   playerKey: string;
   lives: number;
-  /** One mark per tossup played, like the daily: P power, T ten, N neg, Z wrong without a neg, - no buzz. */
+  /** One mark per tossup played, like the daily: T right, Z wrong, - no buzz. */
   marks: string;
   startedAt: number;
   done: boolean;
@@ -399,7 +395,7 @@ export class Room {
    */
   private ownPace() { return !!this.s.settings.ownPace && this.readerOnline(); }
 
-  /** The reader seat was given up for good: own pace goes with it, so the host can turn powers and negs back on. */
+  /** The reader seat was given up for good: own pace goes with it. */
   private endOwnPace() {
     if (!this.s.settings.ownPace) return;
     this.s.settings.ownPace = false;
@@ -1006,16 +1002,6 @@ export class Room {
       patch = { ...patch };
       for (const k of readerKeys) if (!allowed(k)) delete patch[k];
     }
-    // Own pace and powers/negs don't mix: the server can't know which word the reader had reached. Turning own pace on
-    // turns them off; while it's on, they can't be turned on (refused alone, left out of a bigger change like a preset).
-    const ownPaceAfter = typeof patch.ownPace === 'boolean' ? patch.ownPace : !!s.ownPace;
-    if (ownPaceAfter && (patch.powers === true || patch.negs === true)) {
-      if (Object.keys(patch).every((k) => k === 'powers' || k === 'negs')) fail('Powers and negs stay off while the reader reads at their own pace.');
-      patch = { ...patch };
-      delete patch.powers;
-      delete patch.negs;
-    }
-    if (patch.ownPace === true) patch = { ...patch, powers: false, negs: false };
     if (patch.mode && patch.mode !== s.mode) {
       if (this.midGame()) fail('Change the mode between questions.');
       s.mode = patch.mode === 'teams' ? 'teams' : 'ffa';
@@ -1026,16 +1012,14 @@ export class Room {
     if (patch.bonusSeconds !== undefined) s.bonusSeconds = clamp(patch.bonusSeconds, 5, 60, s.bonusSeconds);
     if (patch.deadSeconds !== undefined) s.deadSeconds = clamp(patch.deadSeconds, 1, 30, s.deadSeconds);
     if (patch.gameLength !== undefined) s.gameLength = clamp(patch.gameLength, 0, 500, s.gameLength);
-    for (const k of ['powers', 'negs', 'bonuses', 'showTextToPlayers', 'bigScreenWords', 'ownPace', 'readerRules', 'topicVote', 'bounty'] as const) {
+    for (const k of ['bonuses', 'showTextToPlayers', 'bigScreenWords', 'ownPace', 'readerRules', 'topicVote', 'bounty'] as const) {
       if (typeof patch[k] === 'boolean') s[k] = patch[k]!;
     }
     if (!s.topicVote && this.s.vote) this.cancelVote();
     if (!s.topicVote) this.s.voteRun = null;
     // Shortened to (or below) the tossups already played: no vote, the next step finishes the game.
     if (this.s.vote && this.lengthReached()) this.cancelVote();
-    if (patch.powerValue !== undefined) s.powerValue = clamp(patch.powerValue, 0, 50, s.powerValue);
     if (patch.tenValue !== undefined) s.tenValue = clamp(patch.tenValue, 0, 50, s.tenValue);
-    if (patch.negValue !== undefined) s.negValue = clamp(patch.negValue, -50, 0, s.negValue);
     if (patch.bonusPartValue !== undefined) s.bonusPartValue = clamp(patch.bonusPartValue, 0, 50, s.bonusPartValue);
     if (patch.source && ['qbreader', 'sample', 'upload', 'lightning'].includes(patch.source)) {
       s.source = patch.source;
@@ -1295,8 +1279,7 @@ export class Room {
   makeDaily(info: Omit<DailyInfo, 'done' | 'total'>, tossups: Tossup[]) {
     this.s.daily = { ...info, total: tossups.length, done: false };
     this.useDailyQuestions(tossups);
-    // Powers and negs stay on here (a new room's default is off) so every day's scores compare with the ones before.
-    this.s.settings = { ...structuredClone(DEFAULT_SETTINGS), mode: 'ffa', powers: true, negs: true, bonuses: false, deadSeconds: 3, source: 'upload' };
+    this.s.settings = { ...structuredClone(DEFAULT_SETTINGS), mode: 'ffa', bonuses: false, bounty: false, deadSeconds: 3, source: 'upload' };
   }
 
   /** (Re)attach the daily questions, e.g. after a restart. */
@@ -1307,7 +1290,7 @@ export class Room {
     const p = this.s.players.find((x) => !x.bot);
     if (!d || !p) return null;
     const mine = this.s.rulings.filter((r) => r.type === 'tossup' && r.playerId === p.id && !r.overridden);
-    let points = 0, powers = 0, tens = 0, negs = 0;
+    let points = 0, tens = 0;
     const depths: number[] = [];
     let marks = '';
     for (let n = 1; n <= d.total; n++) {
@@ -1315,14 +1298,14 @@ export class Room {
       if (!r) { marks += '-'; continue; }
       points += r.points;
       if (r.correct) {
-        if (r.kind === 'power') powers++; else tens++;
-        marks += r.kind === 'power' ? 'P' : 'T';
+        tens++;
+        marks += 'T';
         if (r.totalWords) depths.push((r.wordIndex ?? r.totalWords) / r.totalWords);
-      } else if (r.kind === 'neg') { negs++; marks += 'N'; } else marks += 'Z';
+      } else marks += 'Z';
     }
     return {
       day: d.day, playerKey: d.playerKey, playerId: p.id, name: p.name, accountId: (p as any).accountId,
-      points, powers, tens, negs, marks, depth: depths.length ? depths.reduce((a, b) => a + b, 0) / depths.length : null,
+      points, powers: 0, tens, negs: 0, marks, depth: depths.length ? depths.reduce((a, b) => a + b, 0) / depths.length : null,
     };
   }
 
@@ -1335,7 +1318,7 @@ export class Room {
   makeSurvival(playerKey: string) {
     this.s.survival = { playerKey, lives: SURVIVAL_LIVES, marks: '', startedAt: Date.now(), done: false };
     this.useSurvivalQuestions();
-    this.s.settings = { ...structuredClone(DEFAULT_SETTINGS), mode: 'ffa', powers: true, negs: true, bonuses: false, deadSeconds: 3, source: 'upload', topicVote: false };
+    this.s.settings = { ...structuredClone(DEFAULT_SETTINGS), mode: 'ffa', bonuses: false, bounty: false, deadSeconds: 3, source: 'upload', topicVote: false };
   }
 
   /** (Re)attach the survival questions, e.g. after a restart. Questions already played stay in seenTossups. */
@@ -1349,7 +1332,7 @@ export class Room {
     const sv = this.s.survival!;
     const p = this.survivor();
     const r = p && this.s.rulings.filter((x) => x.type === 'tossup' && x.num === num && x.playerId === p.id && !x.overridden).at(-1);
-    sv.marks += !r ? '-' : r.correct ? (r.kind === 'power' ? 'P' : 'T') : r.kind === 'neg' ? 'N' : 'Z';
+    sv.marks += !r ? '-' : r.correct ? 'T' : 'Z';
     if (got) return;
     sv.lives = Math.max(0, sv.lives - 1);
     if (sv.lives === 0) {
@@ -1376,7 +1359,7 @@ export class Room {
     const count = (m: string) => [...sv.marks].filter((x) => x === m).length;
     return {
       code: this.s.code, playerKey: sv.playerKey, playerId: p.id, name: p.name, accountId: p.accountId,
-      tossups: sv.marks.length, correct: count('P') + count('T'), powers: count('P'), tens: count('T'), negs: count('N'),
+      tossups: sv.marks.length, correct: count('T'), powers: 0, tens: count('T'), negs: 0,
       points: mine.reduce((a, r) => a + r.points, 0), marks: sv.marks,
     };
   }
@@ -1425,7 +1408,7 @@ export class Room {
       const side = sides.find((t) => t.id === this.teamOf(p.id));
       const pub = statsOf.get(p.id)!;
       const st = pub.stats;
-      const correct = st.powers + st.tens;
+      const correct = st.tens;
       records.push({
         accountId: p.accountId,
         game: {
@@ -1442,7 +1425,8 @@ export class Room {
             return { ranked: true, ...(versus ? { versus: true } : {}), ...(won ? { won: true } : {}) };
           })(),
           tossups: this.s.heard.length,
-          points: st.points, powers: st.powers, tens: st.tens, negs: st.negs, buzzes: st.buzzes, heard: st.heard,
+          // powers and negs are kept in saved games for the ones played before they were removed.
+          points: st.points, powers: 0, tens: st.tens, negs: 0, buzzes: st.buzzes, heard: st.heard,
           correctDepthSum: st.avgCorrectDepth != null ? st.avgCorrectDepth * correct : 0,
           bestStreak: pub.bestStreak,
           bonusPoints: side?.bonusPoints ?? 0, bonusesHeard: side?.bonusesHeard ?? 0,
@@ -1542,7 +1526,7 @@ export class Room {
       return this.broadcast();
     }
     this.s.seenTossups.add(q.id);
-    const { words, powerIndex } = parseTossupText(q.question);
+    const { words, powerIndex } = parseTossupText(q.question); // powerIndex: only to put the (*) back in a report
     this.s.tossup = {
       num: ++this.s.tossupNum, q, words, powerIndex, revealed: 0, revealTimes: [], locked: new Set(), markers: [],
       paused: false, ended: false, bonusTeam: null, source: this.s.daily ? 'daily' : BUILT_IN_IDS.has(q.id) && this.s.settings.source === 'qbreader' ? 'sample' : this.s.settings.source,
@@ -1696,7 +1680,7 @@ export class Room {
     const t = this.s.tossup;
     if (!t || this.s.phase !== 'reading' || t.ended) fail('You cannot buzz right now.');
     // At the reader's own pace the words don't reach players and the server can't see where the reader is: a buzz can
-    // come at any point and lands where the reader last tapped (powers and negs are off, so it only places the marker).
+    // come at any point and lands where the reader last tapped (it only places the marker).
     if (t!.revealed === 0 && !this.ownPace()) fail('Wait for the first word.');
     this.notPaused();
     const teamId = this.teamOf(by) ?? fail(by === this.s.readerId ? 'The reader cannot buzz.' : 'Join a team to buzz.');
@@ -1838,12 +1822,12 @@ export class Room {
       return this.broadcast();
     }
     const correct = verdict === 'correct';
-    const { points, kind } = withBounty(scoreTossup(correct, b.wordIndex, t.words.length, t.powerIndex, this.s.settings), !!t.bounty);
+    const { points, kind } = withBounty(scoreTossup(correct, this.s.settings), !!t.bounty);
     const p = this.player(b.playerId);
     this.s.rulings.push({
       id: rid(), type: 'tossup', num: t.num, playerId: b.playerId, playerName: p?.name ?? '?', teamId: b.teamId,
       category: t.q.category, given, correct, overridden: false, points, kind,
-      wordIndex: b.wordIndex, totalWords: t.words.length, powerIndex: t.powerIndex,
+      wordIndex: b.wordIndex, totalWords: t.words.length,
       ...(correct && correctedTo ? { correctedTo } : {}),
       ...(t.bounty ? { bounty: true } : {}),
     });
@@ -2130,8 +2114,8 @@ export class Room {
   }
 
   private rescoreTossupRuling(r: Ruling) {
-    const scored = withBounty(scoreTossup(r.correct, r.wordIndex ?? 0, r.totalWords ?? 0, r.powerIndex ?? null, this.s.settings), !!r.bounty);
-    // A cancelled correct answer scores nothing (it isn't a neg).
+    const scored = withBounty(scoreTossup(r.correct, this.s.settings), !!r.bounty);
+    // A cancelled correct answer scores nothing.
     const { points, kind } = r.voidedBy ? { points: 0, kind: 'zero' as const } : scored;
     r.points = points;
     r.kind = kind;
@@ -2270,8 +2254,8 @@ export class Room {
     const correct = this.s.rulings.filter((r) => r.type === 'tossup' && r.correct && r.totalWords);
     const early = best(correct, (r) => -(r.wordIndex ?? 0) / r.totalWords!);
     if (early) out.push({ icon: '⚡', title: 'Earliest buzz', name: name(early.playerId), detail: `${Math.round(((early.wordIndex ?? 0) / early.totalWords!) * 100)}% into tossup ${early.num}` });
-    const powers = best(ps, (p) => p.stats.powers);
-    if (powers && powers.stats.powers > 0) out.push({ icon: '💥', title: 'Most powers', name: powers.name, detail: `${powers.stats.powers} power${powers.stats.powers === 1 ? '' : 's'}` });
+    const most = best(ps, (p) => p.stats.tens);
+    if (most && most.stats.tens > 0) out.push({ icon: '💥', title: 'Most tossups', name: most.name, detail: `${most.stats.tens} correct` });
     const streak = best(ps, (p) => p.bestStreak);
     if (streak && streak.bestStreak >= 2) out.push({ icon: '🔥', title: 'Longest streak', name: streak.name, detail: `${streak.bestStreak} tossups in a row` });
     const ppth = best(ps.filter((p) => p.stats.heard >= 3), (p) => p.stats.points / p.stats.heard);
@@ -2280,8 +2264,6 @@ export class Room {
       const ppb = best(teams.filter((t) => t.bonusesHeard > 0), (t) => t.bonusPoints / t.bonusesHeard);
       if (ppb) out.push({ icon: '🎯', title: 'Best bonus conversion', name: ppb.name, detail: `${(ppb.bonusPoints / ppb.bonusesHeard).toFixed(1)} PPB` });
     }
-    const negs = best(ps, (p) => p.stats.negs);
-    if (negs && negs.stats.negs > 0) out.push({ icon: '🎲', title: 'Boldest buzzer', name: negs.name, detail: `${negs.stats.negs} neg${negs.stats.negs === 1 ? '' : 's'}` });
     return out;
   }
 
@@ -2311,6 +2293,8 @@ export class Room {
       paused: false,
       pausedAt: null,
     };
+    // Rules a room saved before powers and negs were removed may still carry.
+    for (const k of ['powers', 'negs', 'powerValue', 'negValue']) delete (room.s.settings as unknown as Record<string, unknown>)[k];
     for (const p of room.s.players) p.online = false;
     room.hostReservedUntil = Date.now() + 2 * 60_000;
     if (room.s.upload) room.uploadProvider = new LocalProvider(room.s.upload.tossups, room.s.upload.bonuses);
@@ -2396,9 +2380,8 @@ export class Room {
         revealed: t.words.slice(0, t.revealed).map((w) => (visible || t.ended ? w : '')),
         totalWords: t.words.length,
         words: reveal ? t.words : undefined,
-        powerIndex: reveal ? t.powerIndex : undefined,
         answerHtml: reveal ? safeAnswerHtml(t.q.answer) : undefined,
-        answerKey: t.ended ? answerKey(t.q, t.markers.filter((m) => m.playerId === viewer && (m.result === 'neg' || m.result === 'zero') && m.given).map((m) => m.given!)) : undefined,
+        answerKey: t.ended ? answerKey(t.q, t.markers.filter((m) => m.playerId === viewer && m.result === 'zero' && m.given).map((m) => m.given!)) : undefined,
         buzzes: t.markers,
         textVisible: visible,
         paused: t.paused,

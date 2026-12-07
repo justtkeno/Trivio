@@ -17,7 +17,7 @@ function provider(): QuestionProvider {
 async function setup(settings: Record<string, unknown> = { bounty: true }) {
   const room = new Room('BNTY', io, { qbreader: provider() });
   const ids = ['Ann', 'Bob'].map((n) => room.join(n).playerId);
-  room.updateSettings(ids[0], { wpm: 600, powers: true, negs: true, ...settings });
+  room.updateSettings(ids[0], { wpm: 600, ...settings });
   room.start(ids[0]);
   await flush();
   return { room, ids };
@@ -71,19 +71,16 @@ describe('bounty tossups', () => {
     room.dispose();
   });
 
-  it('doubles a power and a ten, but not a neg, and shows it before the first word', async () => {
+  it('doubles a right answer (a wrong one stays 0), and shows it before the first word', async () => {
     vi.spyOn(bountyRandom, 'next').mockReturnValue(0);
     const { room, ids } = await setup();
     await goTo(room, ids[0], 4);
     expect(room.s.tossup!.revealed).toBe(0);
     expect(room.snapshot(ids[0]).tossup!.bounty).toBe(true);
-    await answer(room, ids[1], 2, 'beta'); // neg
-    await answer(room, ids[0], 3, 'alpha'); // power
-    expect(room.s.rulings.slice(-2).map((r) => [r.kind, r.points, r.bounty])).toEqual([['neg', -5, true], ['power', 30, true]]);
+    await answer(room, ids[1], 2, 'beta'); // wrong
+    await answer(room, ids[0], 3, 'alpha'); // right
+    expect(room.s.rulings.slice(-2).map((r) => [r.kind, r.points, r.bounty])).toEqual([['zero', 0, true], ['ten', 20, true]]);
     expect(room.s.review[0].bounty).toBe(true);
-    await goTo(room, ids[0], 8);
-    await answer(room, ids[0], 8, 'alpha'); // after the power mark: a ten
-    expect(room.s.rulings.at(-1)).toMatchObject({ kind: 'ten', points: 20, bounty: true });
     room.dispose();
   });
 
@@ -91,11 +88,11 @@ describe('bounty tossups', () => {
     vi.spyOn(bountyRandom, 'next').mockReturnValue(0);
     const { room, ids } = await setup();
     await goTo(room, ids[0], 4);
-    await answer(room, ids[0], 2, 'gamma'); // ruled wrong: neg
-    const neg = room.s.rulings.at(-1)!;
-    expect(neg.points).toBe(-5);
-    room.override(ids[0], neg.id); // the host rules it correct after all
-    expect(room.s.rulings.find((r) => r.id === neg.id)).toMatchObject({ correct: true, kind: 'power', points: 30 });
+    await answer(room, ids[0], 2, 'gamma'); // ruled wrong
+    const wrong = room.s.rulings.at(-1)!;
+    expect(wrong.points).toBe(0);
+    room.override(ids[0], wrong.id); // the host rules it correct after all
+    expect(room.s.rulings.find((r) => r.id === wrong.id)).toMatchObject({ correct: true, kind: 'ten', points: 20 });
     room.dispose();
   });
 
@@ -107,7 +104,7 @@ describe('bounty tossups', () => {
       expect(room.snapshot(ids[0]).tossup!.bounty).toBeUndefined();
     }
     await answer(room, ids[0], 3, 'alpha');
-    expect(room.s.rulings.at(-1)).toMatchObject({ kind: 'power', points: 15 });
+    expect(room.s.rulings.at(-1)).toMatchObject({ kind: 'ten', points: 10 });
     expect(room.s.rulings.at(-1)!.bounty).toBeUndefined();
     room.dispose();
   });

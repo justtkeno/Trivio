@@ -21,7 +21,7 @@ function initial(): { board: BoardKind; period: BoardPeriod } {
 /** What a row's number means, and the small line under it. */
 function figures(board: BoardKind, e: BoardEntry): { value: string; unit: string; extra: string } {
   if (board === 'wins') return { value: e.value.toLocaleString(), unit: e.value === 1 ? 'win' : 'wins', extra: `of ${plural(e.extra, 'game')}` };
-  if (board === 'correct') return { value: e.value.toLocaleString(), unit: 'right', extra: plural(e.extra, 'power') };
+  if (board === 'correct') return { value: e.value.toLocaleString(), unit: 'right', extra: '' };
   return { value: e.value.toLocaleString(), unit: 'pts', extra: plural(e.extra, 'day') };
 }
 

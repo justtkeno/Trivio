@@ -178,35 +178,23 @@ describe('reading at the reader’s own pace', () => {
     await flush();
     return { room, host, reader, player };
   }
-  // "Question t1 has words (*) and ends here": 7 words, the (*) after the 4th.
+  // "Question t1 has words (*) and ends here": 7 words (the (*) is left out).
 
-  it('a new room has powers, negs and bonuses off', () => {
+  it('a new room has no powers or negs at all, and bonuses and bounties off', () => {
     const room = new Room('DEFS', io, { qbreader: provider() });
-    expect(room.s.settings).toMatchObject({ powers: false, negs: false, bonuses: false });
+    expect(room.s.settings).toMatchObject({ bonuses: false, bounty: false });
+    expect(room.s.settings).not.toHaveProperty('powers');
+    expect(room.s.settings).not.toHaveProperty('negs');
     const host = room.join('Hal').playerId;
     room.updateSettings(host, { mode: 'teams' });
-    expect(room.s.settings.bonuses).toBe(false); // teams no longer turn bonuses on by themselves
+    expect(room.s.settings.bonuses).toBe(false); // teams don't turn bonuses on by themselves
   });
 
-  it('only the reader turns it on, and turning it on turns powers and negs off', async () => {
+  it('only the reader turns it on', async () => {
     const { room, host, reader } = await withHost();
-    room.updateSettings(host, { powers: true, negs: true });
     expect(() => room.updateSettings(host, { ownPace: true })).toThrow('Only the reader');
     room.updateSettings(reader, { ownPace: true });
-    expect(room.s.settings).toMatchObject({ ownPace: true, powers: false, negs: false });
-  });
-
-  it('powers and negs stay off while it is on: refused alone, left out of a preset', async () => {
-    const { room, host, reader } = await withHost();
-    room.updateSettings(reader, { ownPace: true });
-    expect(() => room.updateSettings(host, { powers: true })).toThrow('stay off');
-    expect(() => room.updateSettings(reader, { negs: true })).toThrow('stay off');
-    room.updateSettings(host, { powers: true, negs: true, wpm: 300 });
-    expect(room.s.settings).toMatchObject({ powers: false, negs: false, wpm: 300 });
-    // Back to the moving cursor: they can be turned on again.
-    room.updateSettings(reader, { ownPace: false });
-    room.updateSettings(host, { powers: true });
-    expect(room.s.settings.powers).toBe(true);
+    expect(room.s.settings.ownPace).toBe(true);
   });
 
   it('nothing moves by itself, players only listen and can buzz any time, Done reading opens the last chance', async () => {
@@ -240,13 +228,11 @@ describe('reading at the reader’s own pace', () => {
     expect(room.s.rulings.at(-1)).toMatchObject({ kind: 'ten', points: 10 });
   });
 
-  it('ends when the reader leaves the seat, so the host can turn powers back on', async () => {
-    const { room, host, reader } = await withHost();
+  it('ends when the reader leaves the seat', async () => {
+    const { room, reader } = await withHost();
     room.updateSettings(reader, { ownPace: true });
     room.setReader(reader, null);
     expect(room.s.settings.ownPace).toBe(false);
-    room.updateSettings(host, { powers: true });
-    expect(room.s.settings.powers).toBe(true);
   });
 
   it('if the reader drops mid-question, the app reads on its own', async () => {
@@ -261,9 +247,19 @@ describe('reading at the reader’s own pace', () => {
     expect(room.s.tossup?.revealed).toBeGreaterThan(0);
   });
 
-  it('the daily challenge keeps powers and negs', () => {
+  it('the daily challenge has no bonuses or bounties either', () => {
     const room = new Room('DAYP', io, {});
     room.makeDaily({ day: '2026-12-04', playerKey: 'g:x' } as any, []);
-    expect(room.s.settings).toMatchObject({ powers: true, negs: true, bonuses: false });
+    expect(room.s.settings).toMatchObject({ bonuses: false, bounty: false });
+    expect(room.s.settings).not.toHaveProperty('powers');
+  });
+
+  it('a room saved with the old power and neg rules comes back without them', () => {
+    const room = new Room('OLDR', io, { qbreader: provider() });
+    const saved = JSON.parse(JSON.stringify(room.toJSON()));
+    Object.assign(saved.s?.settings ?? saved.settings, { powers: true, negs: true, powerValue: 15, negValue: -5 });
+    const back = Room.restore(saved, io, { qbreader: provider() });
+    for (const k of ['powers', 'negs', 'powerValue', 'negValue']) expect(back.s.settings).not.toHaveProperty(k);
+    back.dispose();
   });
 });

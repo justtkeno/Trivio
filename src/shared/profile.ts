@@ -24,8 +24,9 @@ export const PIN_STATS: { id: string; label: string; get: (p: PublicProfile) => 
   { id: 'wins', label: 'Wins', get: (p) => (p.totals.competitive ? { value: String(p.totals.wins), sub: `${pct(p.totals.wins / p.totals.competitive)} of games vs. others` } : null) },
   { id: 'ppg', label: 'Points / game', get: (p) => (p.totals.games ? { value: fixed(p.totals.points / p.totals.games), sub: `${p.totals.points} total` } : null) },
   { id: 'ppth', label: 'Points / tossup', get: (p) => (p.totals.heard ? { value: fixed(p.totals.points / p.totals.heard, 2), sub: 'PPTH' } : null) },
-  { id: 'powers', label: 'Powers', get: (p) => ({ value: String(p.totals.powers), sub: `${plural(p.totals.tens, 'ten')} · ${plural(p.totals.negs, 'neg')}` }) },
-  { id: 'accuracy', label: 'Buzz accuracy', get: (p) => (p.totals.buzzes ? { value: pct((p.totals.powers + p.totals.tens) / p.totals.buzzes), sub: `${p.totals.buzzes} buzzes` } : null) },
+  // Id kept from when this was Powers, so pins saved then still show.
+  { id: 'powers', label: 'Correct answers', get: (p) => ({ value: String(p.totals.correct), sub: `of ${plural(p.totals.heard, 'tossup')} heard` }) },
+  { id: 'accuracy', label: 'Buzz accuracy', get: (p) => (p.totals.buzzes ? { value: pct(p.totals.correct / p.totals.buzzes), sub: `${p.totals.buzzes} buzzes` } : null) },
   { id: 'depth', label: 'Buzz depth', get: (p) => (p.totals.avgCorrectDepth != null ? { value: pct(p.totals.avgCorrectDepth), sub: 'into the question, on gets' } : null) },
   { id: 'bestGame', label: 'Best game', get: (p) => (p.totals.games ? { value: String(p.totals.bestGame), sub: 'points in one game' } : null) },
   { id: 'streak', label: 'Longest streak', get: (p) => (p.totals.games ? { value: String(p.totals.bestStreak), sub: 'correct in a row' } : null) },
@@ -76,25 +77,28 @@ interface BadgeDef {
   check?: (x: BadgeInput) => boolean;
 }
 
-const correctIn = (g: GameRecord) => g.powers + g.tens;
+const correctIn = (g: GameRecord) => (g.powers ?? 0) + g.tens;
+/** Games saved before powers and negs were removed (2026-12-07). Clean sheet judges those by their negs. */
+const BEFORE_NO_NEGS = Date.parse('2026-12-07T00:00:00Z');
 
 export const BADGES: BadgeDef[] = [
   { id: 'debut', name: 'Debut', icon: '🎬', desc: 'Finish a game', count: (x) => x.p.totals.games, need: 1 },
   { id: 'regular', name: 'Regular', icon: '📅', desc: 'Play 25 games', count: (x) => x.p.totals.games, need: 25 },
   { id: 'veteran', name: 'Veteran', icon: '🎖️', desc: 'Play 100 games', count: (x) => x.p.totals.games, need: 100 },
-  { id: 'firstPower', name: 'First power', icon: '⚡', desc: 'Get a power', count: (x) => x.p.totals.powers, need: 1 },
-  { id: 'powerHungry', name: 'Power hungry', icon: '🔋', desc: 'Get 50 powers', count: (x) => x.p.totals.powers, need: 50 },
-  { id: 'powerPlant', name: 'Power plant', icon: '🏭', desc: 'Get 250 powers', count: (x) => x.p.totals.powers, need: 250 },
+  // Ids kept from the power badges they replaced, so their colors, frames and titles stay with whoever earned them.
+  { id: 'firstPower', name: 'First get', icon: '⚡', desc: 'Answer a tossup correctly', count: (x) => x.p.totals.correct, need: 1 },
+  { id: 'powerHungry', name: 'Sharpshooter', icon: '🔋', desc: 'Answer 50 tossups correctly', count: (x) => x.p.totals.correct, need: 50 },
+  { id: 'powerPlant', name: 'Answer machine', icon: '🏭', desc: 'Answer 250 tossups correctly', count: (x) => x.p.totals.correct, need: 250 },
   { id: 'firstWin', name: 'First win', icon: '🥇', desc: 'Win a game against someone', count: (x) => x.p.totals.wins, need: 1 },
   { id: 'contender', name: 'Contender', icon: '🏅', desc: 'Win 10 games', count: (x) => x.p.totals.wins, need: 10 },
   { id: 'champion', name: 'Champion', icon: '🏆', desc: 'Win 50 games', count: (x) => x.p.totals.wins, need: 50 },
   { id: 'century', name: 'Century', icon: '💯', desc: 'Score 100 points in one game', check: (x) => x.p.totals.bestGame >= 100 },
   { id: 'onFire', name: 'On fire', icon: '🔥', desc: '5 tossups in a row', count: (x) => x.p.totals.bestStreak, need: 5 },
   { id: 'unstoppable', name: 'Unstoppable', icon: '☄️', desc: '10 tossups in a row', count: (x) => x.p.totals.bestStreak, need: 10 },
-  { id: 'clean', name: 'Clean sheet', icon: '🧼', desc: 'Get 5+ tossups in a 10+ tossup game with no negs', check: (x) => x.games.some((g) => g.tossups >= 10 && correctIn(g) >= 5 && g.negs === 0) },
+  { id: 'clean', name: 'Clean sheet', icon: '🧼', desc: 'Get 5+ tossups in a 10+ tossup game with no wrong answers', check: (x) => x.games.some((g) => g.tossups >= 10 && correctIn(g) >= 5 && (g.at < BEFORE_NO_NEGS ? g.negs === 0 : g.buzzes === correctIn(g))) },
   { id: 'earlyBuzzer', name: 'Early buzzer', icon: '🐦', desc: 'Average under 40% of the question on 5+ gets in one game', check: (x) => x.games.some((g) => correctIn(g) >= 5 && g.correctDepthSum / correctIn(g) < 0.4) },
-  { id: 'specialist', name: 'Specialist', icon: '🔬', desc: 'Get 25 tossups in one subject', count: (x) => Math.max(0, ...x.p.subjects.map((s) => s.powers + s.tens)), need: 25 },
-  { id: 'allRounder', name: 'All-rounder', icon: '🌐', desc: 'Get a tossup in 8 different subjects', count: (x) => x.p.subjects.filter((s) => s.powers + s.tens > 0).length, need: 8 },
+  { id: 'specialist', name: 'Specialist', icon: '🔬', desc: 'Get 25 tossups in one subject', count: (x) => Math.max(0, ...x.p.subjects.map((s) => s.tens)), need: 25 },
+  { id: 'allRounder', name: 'All-rounder', icon: '🌐', desc: 'Get a tossup in 8 different subjects', count: (x) => x.p.subjects.filter((s) => s.tens > 0).length, need: 8 },
   { id: 'dailyDebut', name: 'Daily devotee', icon: '☀️', desc: 'Play a daily challenge', count: (x) => x.p.daily?.played ?? 0, need: 1 },
   { id: 'dailyPodium', name: 'Podium', icon: '🥉', desc: 'Finish a daily in the top 3', count: (x) => x.p.daily?.podiums ?? 0, need: 1 },
   { id: 'dailyWin', name: 'Daily champion', icon: '👑', desc: 'Finish a daily in 1st place', count: (x) => x.p.daily?.wins ?? 0, need: 1 },

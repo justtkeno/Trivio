@@ -88,7 +88,7 @@ export function Scoreboard({ s }: { s: PublicState }) {
           </span>
         </span>
       </td>
-      <td className="num" title="powers / tens / negs">{p.stats.powers}/{p.stats.tens}/{p.stats.negs}</td>
+      <td className="num">{p.stats.tens}</td>
       <td className="num pts"><AnimatedScore value={p.stats.points} /></td>
       {r.isController && !r.fixed && (
         <td className="adj">
@@ -118,7 +118,7 @@ export function Scoreboard({ s }: { s: PublicState }) {
         ))
       ) : (
         <table className="ffa">
-          <thead><tr><th>Player</th><th className="num">P/10/N<Info term="pn" /></th><th className="num">Pts</th>{r.isController && !r.fixed && <th />}</tr></thead>
+          <thead><tr><th>Player</th><th className="num" title="Tossups answered correctly">Correct</th><th className="num">Pts</th>{r.isController && !r.fixed && <th />}</tr></thead>
           <tbody>{ffa.map((p) => row(p))}</tbody>
         </table>
       )}
@@ -141,20 +141,18 @@ function CategoryBars({ s }: { s: PublicState }) {
     <div className="catbars">
       <h4>Your categories</h4>
       {cats.map(([name, c]) => {
-        const got = c.powers + c.tens;
+        const got = c.tens;
         return (
           <div key={name} className="catbar" title={`${name}: ${got} of ${c.heard} converted, ${c.points} points`}>
             <span className="cb-name">{name}</span>
             <span className="cb-track" style={{ width: `${(c.heard / maxHeard) * 100}%` }}>
-              <span className="cb-power" style={{ width: `${(c.powers / c.heard) * 100}%` }} />
               <span className="cb-ten" style={{ width: `${(c.tens / c.heard) * 100}%` }} />
-              {c.negs > 0 && <span className="cb-neg" style={{ width: `${(c.negs / c.heard) * 100}%` }} />}
             </span>
             <span className="cb-val">{got}/{c.heard}</span>
           </div>
         );
       })}
-      <p className="muted small cb-legend"><i className="lg power" />power <i className="lg ten" />ten <i className="lg neg" />neg · {fmtPct(me.stats.heard ? (me.stats.powers + me.stats.tens) / me.stats.heard : null)} converted</p>
+      <p className="muted small cb-legend">{fmtPct(me.stats.heard ? me.stats.tens / me.stats.heard : null)} converted</p>
     </div>
   );
 }
