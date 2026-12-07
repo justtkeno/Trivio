@@ -96,6 +96,12 @@ export const TOSSUPS: Tossup[] = [
     'Lin-Manuel <b><u>Miranda</u></b>'),
   T(45, `This musical is based on a 2007 film by Adrienne Shelly. It is set in a Southern diner, where the heroine names her pies after her feelings. Its songs, by Sara Bareilles, include "She Used to Be Mine." (*) Its main character, Jenna, is stuck in an unhappy marriage and dreams of winning a baking contest. For 10 points, name this musical about a pie-making server.`,
     '<b><u>Waitress</u></b>'),
+  T(46, `This musical is based on Margaret Landon's book Anna and the King of Siam. Its songs include "Getting to Know You" and "Shall We Dance?" A widowed Welsh schoolteacher travels to (*) Bangkok in the 1860s to teach the many children of the Siamese monarch, played famously by Yul Brynner. For 10 points, name this Rodgers and Hammerstein musical.`,
+    'The <b><u>King and I</u></b>'),
+  T(47, `This musical's song "You'll Never Walk Alone" became the anthem of Liverpool soccer fans. It is based on a Hungarian play called Liliom. Its main character, the carnival barker Billy Bigelow, (*) dies during a robbery and is allowed to return to Earth for one day to help his daughter. For 10 points, name this Rodgers and Hammerstein musical named for a fairground ride.`,
+    '<b><u>Carousel</u></b>'),
+  T(48, `This musical's song "And I Am Telling You I'm Not Going" was sung by Jennifer Holliday on Broadway and by Jennifer Hudson, who won an Oscar, in the 2006 film. (*) Loosely based on the Supremes, it follows a 1960s Motown-style girl group called the Dreamettes and their rise to fame. For 10 points, name this musical.`,
+    '<b><u>Dreamgirls</u></b>'),
 ];
 
 export const LIGHTNING: Tossup[] = [
