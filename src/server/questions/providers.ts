@@ -34,18 +34,37 @@ export function shuffle<T>(xs: T[]): T[] {
   return a;
 }
 
-/** Questions from a fixed list (the built-in questions or an uploaded file). */
+const pick = <T>(xs: T[]): T | null => (xs.length ? xs[Math.floor(Math.random() * xs.length)] : null);
+
+/** A random category among those with questions left, then a random question in it: every category equally likely. */
+export function pickEvenly<T extends { category: string }>(xs: T[]): T | null {
+  const by = new Map<string, T[]>();
+  for (const x of xs) {
+    const group = by.get(x.category);
+    if (group) group.push(x); else by.set(x.category, [x]);
+  }
+  return pick(pick([...by.values()]) ?? []);
+}
+
+/**
+ * Questions from a fixed list (the built-in questions or an uploaded file). With `evenCategories` (the built-in
+ * and lightning questions), each category comes up equally often however many questions it has.
+ */
 export class LocalProvider implements QuestionProvider {
-  constructor(private tossups: Tossup[], private bonuses: Bonus[]) {}
+  constructor(private tossups: Tossup[], private bonuses: Bonus[], private opts: { evenCategories?: boolean } = {}) {}
+
+  private choose<T extends Tossup | Bonus>(xs: T[]): T | null {
+    return this.opts.evenCategories ? pickEvenly(xs) : pick(xs);
+  }
 
   async nextTossup(f: Filters, seen: Set<string>) {
-    return shuffle(this.tossups).find((t) => !seen.has(t.id) && matchesFilters(t, f)) ?? null;
+    return this.choose(this.tossups.filter((t) => !seen.has(t.id) && matchesFilters(t, f)));
   }
 
   async nextBonus(f: Filters, seen: Set<string>) {
-    const unseen = shuffle(this.bonuses).filter((b) => !seen.has(b.id) && !(f.noTopics && isFunQuestion(b)));
+    const unseen = this.bonuses.filter((b) => !seen.has(b.id) && !(f.noTopics && isFunQuestion(b)));
     // Fall back to any unseen bonus if none match the category filters.
-    return unseen.find((b) => matchesFilters(b, f)) ?? unseen[0] ?? null;
+    return this.choose(unseen.filter((b) => matchesFilters(b, f))) ?? pick(unseen);
   }
 }
 
