@@ -139,3 +139,23 @@ describe('topics switched off', () => {
     expect(room.s.settings.filters.noTopics).toBeUndefined();
   });
 });
+
+describe('even categories', () => {
+  const qs = [tu('h', 'History', 'World History'), ...Array.from({ length: 9 }, (_, i) => tu(`s${i}`, 'Science', 'Biology'))];
+  const share = async (p: LocalProvider) => {
+    let h = 0;
+    for (let i = 0; i < 2000; i++) if ((await p.nextTossup(f0, new Set()))!.category === 'History') h++;
+    return h / 2000;
+  };
+
+  it('gives every category the same chance, however many questions it has', async () => {
+    expect(await share(new LocalProvider(qs, [], { evenCategories: true }))).toBeGreaterThan(0.4);
+    expect(await share(new LocalProvider(qs, []))).toBeLessThan(0.2); // uploads keep plain odds
+  });
+
+  it('moves on to the categories with questions left', async () => {
+    const p = new LocalProvider(qs, [], { evenCategories: true });
+    expect((await p.nextTossup(f0, new Set(['h'])))!.category).toBe('Science');
+    expect(await p.nextTossup(f0, new Set(qs.map((q) => q.id)))).toBeNull();
+  });
+});

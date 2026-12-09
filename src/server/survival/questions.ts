@@ -7,7 +7,7 @@ import { LocalProvider } from '../questions/providers';
 import { SAMPLE_TOSSUPS } from '../questions/sample';
 import type { QuestionProvider, Tossup } from '../questions/types';
 
-const builtin = new LocalProvider([...SAMPLE_TOSSUPS, ...CATALOG_TOSSUPS], []);
+const builtin = new LocalProvider([...SAMPLE_TOSSUPS, ...CATALOG_TOSSUPS], [], { evenCategories: true });
 const ANY: Filters = { categories: [], subcategories: [], difficulties: [] };
 /** After QBReader fails, every run uses the built-in questions for this long before trying it again. */
 const RETRY_MS = 5 * 60_000;

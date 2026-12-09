@@ -243,13 +243,13 @@ const clamp = (v: unknown, lo: number, hi: number, dflt: number) => {
 };
 
 /** Built-in questions: the original sample packet plus the Trivio catalog. Works offline. */
-const sampleProvider = new LocalProvider([...SAMPLE_TOSSUPS, ...CATALOG_TOSSUPS], [...SAMPLE_BONUSES, ...CATALOG_BONUSES]);
+const sampleProvider = new LocalProvider([...SAMPLE_TOSSUPS, ...CATALOG_TOSSUPS], [...SAMPLE_BONUSES, ...CATALOG_BONUSES], { evenCategories: true });
 /** Ids of the built-in questions, so a question's report names the right source whichever provider served it. */
 const BUILT_IN_IDS = new Set([...SAMPLE_TOSSUPS, ...CATALOG_TOSSUPS].map((q) => q.id));
 /** After QBReader fails, a room plays built-in questions this long before asking QBReader again. */
 const QBREADER_RETRY_MS = 2 * 60_000;
 /** Lightning round: short one-line prompts, no bonuses. */
-const lightningProvider = new LocalProvider(LIGHTNING, []);
+const lightningProvider = new LocalProvider(LIGHTNING, [], { evenCategories: true });
 
 /** Parsed answer lines, kept per question so snapshots don't re-parse them. */
 const parsedLines = new WeakMap<Tossup, AnswerLine>();
