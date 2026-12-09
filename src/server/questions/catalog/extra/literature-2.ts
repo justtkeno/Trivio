@@ -168,7 +168,6 @@ export const LIGHTNING: Tossup[] = [
   L(37, BR, 'Which Edmund Spenser allegorical epic honors Elizabeth I as Gloriana?', '<b><u>The Faerie Queene</u></b>', 5),
   L(38, BR, 'Which John Bunyan allegory follows a man named Christian on his journey to the Celestial City?', '<b><u>The Pilgrim\'s Progress</u></b>', 4),
   L(39, BR, 'Which William Makepeace Thackeray novel follows the social climber Becky Sharp?', '<b><u>Vanity Fair</u></b>', 4),
-  L(40, OT, 'What figure of speech compares two things using "like" or "as"?', '<b><u>simile</u></b>', 1),
   L(41, OT, 'What figure of speech gives human qualities to animals, objects, or ideas, as in "the wind whispered"?', '<b><u>personification</u></b>', 1),
   L(42, OT, 'What metrical foot is an unstressed syllable followed by a stressed one, as in "today"?', '<b><u>iamb</u></b> [or <b><u>iambus</u></b>; accept <b><u>iambic</u></b>]', 3),
   L(43, OT, 'How many lines are in a villanelle?', '<b><u>19</u></b> [or <b><u>nineteen</u></b>]', 5),
