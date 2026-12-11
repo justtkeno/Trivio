@@ -13,6 +13,16 @@ describe('normalize / fuzzy', () => {
     expect(normalize("Hammurabi's Code")).toBe('hammurabis code');
   });
   it('keeps a trailing "a" in vitamin A', () => expect(normalize('vitamin A')).toBe('vitamin a'));
+  it('keeps symbols that make a different answer', () => {
+    expect(normalize('C++')).toBe('c plus plus');
+    expect(normalize('C#')).toBe('c sharp');
+    expect(normalize('F#')).toBe('f sharp');
+    expect(normalize('S+')).toBe('s plus');
+  });
+  it('spells out letters that accents stripping leaves whole', () => {
+    expect(normalize('Bronisław Malinowski')).toBe('bronislaw malinowski');
+    expect(normalize('Baháʼí')).toBe('bahai');
+  });
   it('counts slips onto neighbouring phone keys as half a typo', () => {
     expect(fuzzyEq('hupiter', 'jupiter')).toBe(true);
     expect(fuzzyEq('jupitet', 'jupiter')).toBe(true);
@@ -88,6 +98,32 @@ describe('checkAnswer', () => {
     ['helium', 'ANSWER: <b><u>helium</u></b>', 'correct'],
   ] as const)('%s → %s', (given, line, expected) => {
     expect(checkAnswer(given, line)).toBe(expected);
+  });
+});
+
+describe('symbols in short answers', () => {
+  it('does not take C++ or C# for C', () => {
+    const C = '<b><u>C</u></b> [or <b><u>C</u></b> programming language]';
+    expect(checkAnswer('C', C)).toBe('correct');
+    expect(checkAnswer('C++', C)).toBe('incorrect');
+    expect(checkAnswer('C#', C)).toBe('incorrect');
+    expect(checkAnswer('c+', C)).toBe('incorrect');
+  });
+  it('does not take C for C++ or C#', () => {
+    expect(checkAnswer('C++', '<b><u>C++</u></b>')).toBe('correct');
+    expect(checkAnswer('c plus plus', '<b><u>C++</u></b>')).toBe('correct');
+    expect(checkAnswer('C', '<b><u>C++</u></b>')).toBe('incorrect');
+    expect(checkAnswer('C sharp', '<b><u>C#</u></b>')).toBe('correct');
+    expect(checkAnswer('C', '<b><u>C#</u></b>')).toBe('incorrect');
+  });
+  it('does not take a symbol-added letter for a one-letter answer', () => {
+    expect(checkAnswer('S+', '<b><u>entropy</u></b> [accept <b><u>S</u></b>]')).toBe('incorrect');
+    expect(checkAnswer('C#', '<b><u>speed of light</u></b> [or <b><u>c</u></b> before mentioned]')).toBe('incorrect');
+  });
+  it('still reads answers whose symbols are only decoration', () => {
+    expect(checkAnswer('MASH', '<b><u>M*A*S*H</u></b>')).toBe('correct');
+    expect(checkAnswer('ACDC', '<b><u>AC/DC</u></b>')).toBe('correct');
+    expect(checkAnswer('Sagittarius A', '<b><u>Sagittarius A*</u></b>')).toBe('correct');
   });
 });
 

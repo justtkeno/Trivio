@@ -31,6 +31,8 @@ export function safeAnswerHtml(s: string): string {
   return out.join('');
 }
 
+const SPELLED: Record<string, string> = { 'ł': 'l', 'đ': 'd', 'ø': 'o', 'ı': 'i', 'ß': 'ss', 'æ': 'ae', 'œ': 'oe', 'þ': 'th' };
+
 const LEADING_ARTICLES = new Set(['a', 'an', 'the']);
 
 /** Lowercase, strip accents and punctuation, drop "the" and leading articles. */
@@ -39,6 +41,11 @@ export function normalize(s: string): string {
     .normalize('NFD')
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
+    // Letters that NFD leaves whole ("Bronisław"), and modifier apostrophes ("Baháʼí"), would otherwise split words.
+    .replace(/[łđøıßæœþ]/g, (c) => SPELLED[c])
+    .replace(/[ʼʻ`´]/g, "'")
+    // Symbols that make a different answer: "C++" is not "C", "C#" is not "C".
+    .replace(/([a-z0-9])(\+\+|\+|#)(?![a-z0-9])/g, (_, ch, sym) => `${ch} ${sym === '#' ? 'sharp' : sym === '++' ? 'plus plus' : 'plus'}`)
     .replace(/&/g, ' and ')
     .replace(/['’]/g, '')
     .replace(/[^a-z0-9\s]/g, ' ')
